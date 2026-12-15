@@ -17,6 +17,7 @@ describe('UI settings', () => {
       bus: DEFAULT_BUS,
       mode: 'terminal',
       bannerDismissed: false,
+      theme: 'system',
     });
     expect(loadUiSettings(null).mode).toBe('terminal');
   });
@@ -27,6 +28,7 @@ describe('UI settings', () => {
       bus: { ...DEFAULT_BUS, baudRate: 19200, parity: 'even' as const },
       mode: 'sniffer' as const,
       bannerDismissed: true,
+      theme: 'dark' as const,
     };
     saveUiSettings(settings, s);
     expect(loadUiSettings(s)).toEqual(settings);
@@ -36,7 +38,8 @@ describe('UI settings', () => {
     const s = memStorage();
     s.setItem('rs485kit.ui.v1', '{not json');
     expect(loadUiSettings(s).mode).toBe('terminal');
-    s.setItem('rs485kit.ui.v1', JSON.stringify({ mode: 'hacker' }));
+    s.setItem('rs485kit.ui.v1', JSON.stringify({ mode: 'hacker', theme: 'neon' }));
     expect(loadUiSettings(s).mode).toBe('terminal');
+    expect(loadUiSettings(s).theme).toBe('system');
   });
 });

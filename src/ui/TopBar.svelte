@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { app } from '../app/state.svelte';
+  import { app, cycleTheme } from '../app/state.svelte';
+  import { shortcutsUi } from '../app/shortcutsUi.svelte';
   import { busLabel } from '../transport/types';
   import { connectDemo, connectSerial, disconnect, reconnectLast } from '../app/connection';
   import type { MockMode } from '../transport/mock';
@@ -50,6 +51,7 @@
         <select bind:value={demoMode} aria-label="Demo port type" disabled={busy}>
           <option value="modbus">Demo: Modbus slave</option>
           <option value="modbus-ascii">Demo: Modbus ASCII slave</option>
+          <option value="master">Demo: a master polling you (Simulator)</option>
           <option value="loopback">Demo: loopback</option>
           <option value="bus">Demo: bus traffic (Sniffer)</option>
         </select>
@@ -62,7 +64,25 @@
   </div>
 
   <PortSettings disabled={connected} />
-  <span class="bus-label mono" title="Current bus settings">{busLabel(app.bus)}</span>
+  <span class="tools">
+    <button
+      type="button"
+      class="icon"
+      onclick={cycleTheme}
+      title="Theme: {app.theme === 'system' ? 'follow the system' : app.theme}. Click to change."
+      aria-label="Theme: {app.theme === 'system' ? 'automatic' : app.theme}. Click to change."
+    >
+      Theme: {app.theme === 'system' ? 'Auto' : app.theme === 'light' ? 'Light' : 'Dark'}
+    </button>
+    <button
+      type="button"
+      class="icon"
+      onclick={() => (shortcutsUi.open = true)}
+      title="Keyboard shortcuts (?)"
+      aria-label="Keyboard shortcuts">⌨</button
+    >
+    <span class="bus-label mono" title="Current bus settings">{busLabel(app.bus)}</span>
+  </span>
 </header>
 
 <style>
@@ -115,8 +135,17 @@
   .error {
     color: var(--err);
   }
-  .bus-label {
+  .tools {
     margin-left: auto;
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .icon {
+    padding: 0.2rem 0.5rem;
+    line-height: 1;
+  }
+  .bus-label {
     color: var(--muted);
   }
 </style>

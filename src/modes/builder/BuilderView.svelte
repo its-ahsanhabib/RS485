@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { setShortcuts } from '../../app/shortcuts';
   import { app } from '../../app/state.svelte';
   import { request } from '../../app/exchange';
   import { builder, normalizeRaw, switchProtocol } from './state.svelte';
   import { modbusRtu } from '../../protocols/modbusRtu';
   import { getProtocol, listProtocols } from '../../protocols/registry';
   import { customState } from '../../store/customProtocols.svelte';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { coerceFields } from '../../protocols/schemaForm';
   import { FieldError } from '../../protocols/types';
   import { formatHex } from '../../util/hex';
@@ -173,6 +174,15 @@
     error: 'Error',
   };
   const good = $derived(res?.status === 'ok' || res?.status === 'broadcast');
+
+  // Keyboard shortcuts for this page (Ctrl+Enter, Alt+P, Alt+C); removed when the page closes.
+  onMount(() =>
+    setShortcuts({
+      run: () => {
+        if (canSend) void send();
+      },
+    }),
+  );
 </script>
 
 <section class="builder">

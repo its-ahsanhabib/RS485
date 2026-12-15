@@ -1,5 +1,6 @@
 import { liveQuery } from 'dexie';
 import { app } from '../../app/state.svelte';
+import { busUse } from '../../app/busUse.svelte';
 import { request } from '../../app/exchange';
 import { getDb, getSetting, setSetting } from '../../store/db';
 import { Emitter } from '../../util/emitter';
@@ -71,6 +72,8 @@ export function startPolling(job: PollJob): string | null {
   if (Object.keys(problems).length) return Object.values(problems)[0]!;
   if (app.port.status !== 'connected') return 'Connect a port or open the Demo Modbus slave first';
   if (app.port.readOnlyBy) return `Transmit is disabled: ${app.port.readOnlyBy} is active`;
+  if (busUse.simulator)
+    return "Stop the Simulator first: it answers requests on this bus, so a master can't share it";
 
   const resolved = resolveJob(job);
   const p = new Poller(job, deps, {

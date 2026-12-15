@@ -17,6 +17,7 @@
   import { exportToFile, sendPacketNow, afterDataChange } from '../../app/libraryActions';
   import { canEditInBuilder, loadPacketIntoBuilder } from '../builder/actions';
   import { askConfirm } from '../../ui/confirm.svelte';
+  import { shareRecord } from '../../app/share.svelte';
   import { toast } from '../../ui/toasts.svelte';
   import PacketDialog from './PacketDialog.svelte';
 
@@ -222,6 +223,11 @@
             >
             <button type="button" onclick={() => (details = p)}>Details</button>
             <button type="button" onclick={() => void duplicate(p)}>Duplicate</button>
+            <button
+              type="button"
+              onclick={() => void shareRecord('packet', p.id, p.name)}
+              title="Copy a link that contains this packet">Share</button
+            >
             <button type="button" onclick={() => void remove([p.id], `"${p.name}"`)}>Delete</button>
           </div>
         </li>

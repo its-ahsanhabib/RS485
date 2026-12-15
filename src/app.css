@@ -28,8 +28,14 @@
   background: var(--bg);
 }
 
+/*
+ * Dark theme. Applied when the OS prefers dark (unless the user chose light) and whenever the user
+ * chose dark. Both blocks hold the same values: CSS can't share one rule between a media query
+ * and an attribute selector.
+ */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:where(:not([data-theme='light'])) {
+    color-scheme: dark;
     --bg: #0b1120;
     --panel: #111827;
     --panel-2: #1f2937;
@@ -44,6 +50,25 @@
     --rx: #4ade80;
     --bus: #c084fc;
   }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --panel: #111827;
+  --panel-2: #1f2937;
+  --border: #334155;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-text: #0b1120;
+  --warn: #fbbf24;
+  --warn-bg: #422006;
+  --tx: #60a5fa;
+  --rx: #4ade80;
+  --bus: #c084fc;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 * {

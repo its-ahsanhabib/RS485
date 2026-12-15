@@ -7,6 +7,7 @@
   import { busLabel } from '../../transport/types';
   import { exportCaptureCsv, exportToFile, afterDataChange } from '../../app/libraryActions';
   import { askConfirm } from '../../ui/confirm.svelte';
+  import { shareRecord } from '../../app/share.svelte';
   import { toast } from '../../ui/toasts.svelte';
 
   type Kind = 'registerMaps' | 'pollJobs' | 'captures';
@@ -131,6 +132,13 @@
             />
             <div class="muted">{r.detail}</div>
           </div>
+          {#if kind === 'registerMaps'}
+            <button
+              type="button"
+              onclick={() => void shareRecord('registerMap', r.id, r.name)}
+              title="Copy a link that contains this map">Share</button
+            >
+          {/if}
           {#if kind === 'captures'}
             <button type="button" onclick={() => void exportCaptureCsv(r.id)}>CSV</button>
           {/if}

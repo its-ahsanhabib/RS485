@@ -1,6 +1,6 @@
 import { Emitter } from '../util/emitter';
 import { ModbusSlaveSim } from './modbusSlaveSim';
-import { BusTraffic, type BusTrafficOptions } from './busTraffic';
+import { BusTraffic, DemoMaster, type BusTrafficOptions } from './busTraffic';
 import {
   ASCII_DELIMITERS,
   asciiToRtu,
@@ -11,7 +11,7 @@ import { DelimiterFramer } from '../framing/delimiterFramer';
 import type { RxChunk, Transport, TransportCloseInfo } from './transport';
 import type { BusSettings } from './types';
 
-export type MockMode = 'loopback' | 'modbus' | 'modbus-ascii' | 'bus';
+export type MockMode = 'loopback' | 'modbus' | 'modbus-ascii' | 'bus' | 'master';
 
 export interface MockOptions {
   mode?: MockMode;
@@ -30,6 +30,7 @@ export interface MockOptions {
  * - `loopback`: every written byte comes straight back.
  * - `modbus`: a scripted Modbus RTU slave answers requests.
  * - `modbus-ascii`: the same slave, speaking Modbus ASCII (`:` … LRC CR LF).
+ * - `master`: a pretend master polls whoever listens (to try the Simulator); what we write is recorded.
  * - `bus`: a master and two slaves talk to each other on their own (for trying the Sniffer).
  */
 export class MockTransport implements Transport {
@@ -51,6 +52,7 @@ export class MockTransport implements Transport {
   private chunkSize: number | null;
   private now: () => number;
   private traffic: BusTraffic | null = null;
+  private master: DemoMaster | null = null;
   private trafficOpts: MockOptions['traffic'];
   private asciiFramer: DelimiterFramer | null = null;
 
@@ -70,7 +72,9 @@ export class MockTransport implements Transport {
         ? 'Demo (Modbus slave)'
         : this.mode === 'modbus-ascii'
           ? 'Demo (Modbus ASCII slave)'
-          : 'Demo (bus traffic)';
+          : this.mode === 'master'
+            ? 'Demo (master polling you)'
+            : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -80,6 +84,12 @@ export class MockTransport implements Transport {
     if (this.opened) throw new Error('Port is already open');
     this.bus = { ...bus };
     this.opened = true;
+    if (this.mode === 'master') {
+      this.master = new DemoMaster((bytes) => {
+        if (this.opened) this.dataE.emit({ bytes, t: this.now() });
+      });
+      this.master.start();
+    }
     if (this.mode === 'bus') {
       this.traffic = new BusTraffic({
         now: this.now,
@@ -101,7 +111,7 @@ export class MockTransport implements Transport {
     if (!this.opened) throw new Error('Port is not open');
     const copy = bytes.slice();
     this.written.push(copy);
-    if (this.mode === 'bus') return; // the bus conversation is independent of what we write
+    if (this.mode === 'bus' || this.mode === 'master') return; // independent of what we write (it is recorded above)
     if (this.mode === 'modbus-ascii') {
       // writes may split a frame anywhere: assemble lines before answering
       this.asciiFramer ??= new DelimiterFramer({
@@ -162,6 +172,8 @@ export class MockTransport implements Transport {
     this.opened = false;
     this.traffic?.stop();
     this.traffic = null;
+    this.master?.stop();
+    this.master = null;
     this.asciiFramer = null;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { setShortcuts } from '../../app/shortcuts';
+  import { onDestroy, onMount } from 'svelte';
   import { app } from '../../app/state.svelte';
   import { send, sendBreak } from '../../app/connection';
   import { terminalLog, MAX_LINES, type LogLine, type LineKind } from './terminalLog';
@@ -90,6 +91,9 @@
     const d = new Date(ms);
     return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
   }
+
+  // Keyboard shortcuts for this page (Ctrl+Enter, Alt+P, Alt+C); removed when the page closes.
+  onMount(() => setShortcuts({ run: () => void doSend(), pause: togglePause, clear: clearLog }));
 </script>
 
 <section class="terminal">

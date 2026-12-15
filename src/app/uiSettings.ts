@@ -5,7 +5,12 @@ export interface UiSettings {
   bus: BusSettings;
   mode: ModeId;
   bannerDismissed: boolean;
+  theme: Theme;
 }
+
+/** `system` follows the operating system. */
+export type Theme = 'system' | 'light' | 'dark';
+export const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
 
 export const MODES = [
   'terminal',
@@ -13,8 +18,10 @@ export const MODES = [
   'poller',
   'sniffer',
   'plot',
+  'simulator',
   'dmx',
   'library',
+  'help',
 ] as const;
 export type ModeId = (typeof MODES)[number];
 
@@ -24,8 +31,10 @@ export const MODE_LABELS: Record<ModeId, string> = {
   poller: 'Poller',
   sniffer: 'Sniffer',
   plot: 'Plot',
+  simulator: 'Simulator',
   dmx: 'DMX (exp.)',
   library: 'Library',
+  help: 'Help',
 };
 
 const KEY = 'rs485kit.ui.v1';
@@ -58,6 +67,7 @@ export function loadUiSettings(storage: KeyValueStorage | null = defaultStorage(
     bus: normalizeBusSettings(raw.bus),
     mode: MODES.includes(raw.mode as ModeId) ? (raw.mode as ModeId) : 'terminal',
     bannerDismissed: raw.bannerDismissed === true,
+    theme: THEMES.includes(raw.theme as Theme) ? (raw.theme as Theme) : 'system',
   };
 }
 

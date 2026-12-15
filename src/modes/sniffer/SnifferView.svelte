@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { setShortcuts } from '../../app/shortcuts';
+  import { onDestroy, onMount } from 'svelte';
   import { app, persistUi } from '../../app/state.svelte';
   import { getDb } from '../../store/db';
   import { liveQueryState } from '../../store/live.svelte';
@@ -73,6 +74,17 @@
   const fcTitle = (fc: number | null) =>
     fc === null ? '' : functionName(fc) + (fc & 0x80 ? ' (exception)' : '');
   const num = (e: Event) => Number((e.currentTarget as HTMLInputElement).value);
+
+  // Keyboard shortcuts for this page (Ctrl+Enter, Alt+P, Alt+C); removed when the page closes.
+  onMount(() =>
+    setShortcuts({
+      run: () => {
+        if (!sniff.running) void start();
+      },
+      pause: () => void stopSniffing(),
+      clear: clearTable,
+    }),
+  );
 </script>
 
 <section class="sniffer">

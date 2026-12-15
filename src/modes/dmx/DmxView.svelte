@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { setShortcuts } from '../../app/shortcuts';
+  import { onMount } from 'svelte';
   import { app } from '../../app/state.svelte';
   import { DMX_CHANNELS } from '../../protocols/dmx';
   import { toast } from '../../ui/toasts.svelte';
@@ -72,6 +74,16 @@
     const row = Math.floor(((e.clientY - r.top) / r.height) * PAGES);
     dmx.page = Math.max(0, Math.min(PAGES - 1, row));
   }
+
+  // Keyboard shortcuts for this page (Ctrl+Enter, Alt+P, Alt+C); removed when the page closes.
+  onMount(() =>
+    setShortcuts({
+      run: () => {
+        if (!dmx.running) start();
+      },
+      pause: () => void stopDmx(),
+    }),
+  );
 </script>
 
 <section class="dmx">

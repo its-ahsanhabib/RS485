@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app } from './app/state.svelte';
+  import { app, applyTheme, persistUi } from './app/state.svelte';
   import TopBar from './ui/TopBar.svelte';
   import NavBar from './ui/NavBar.svelte';
   import SupportBanner from './ui/SupportBanner.svelte';
@@ -10,6 +10,14 @@
   import PlotView from './modes/plot/PlotView.svelte';
   import LibraryView from './modes/library/LibraryView.svelte';
   import DmxView from './modes/dmx/DmxView.svelte';
+  import HelpView from './modes/help/HelpView.svelte';
+  import SimulatorView from './modes/simulator/SimulatorView.svelte';
+  import ShortcutsDialog from './ui/ShortcutsDialog.svelte';
+  import ShareDialog from './ui/ShareDialog.svelte';
+  import ImportDialog from './modes/library/ImportDialog.svelte';
+  import { cancelShare, checkShareHash, confirmShare, pendingShare } from './app/share.svelte';
+  import { matchShortcut, runAction } from './app/shortcuts';
+  import { shortcutsUi } from './app/shortcutsUi.svelte';
   import { watchSerialDevices } from './app/connection';
   import { initStore } from './store/state.svelte';
   import { watchCustomProtocols } from './store/customProtocols.svelte';
@@ -18,10 +26,32 @@
   import { startSnifferPersistence } from './modes/sniffer/sniffer.svelte';
   import { attachPlotSources, startPlotPersistence } from './modes/plot/plot.svelte';
   import { startDmxPersistence } from './modes/dmx/dmx.svelte';
+  import { startSimulatorPersistence } from './modes/simulator/simulator.svelte';
   import Toasts from './ui/Toasts.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import { startActivityTracking } from './app/requestQueue';
   import { attachTerminalLog } from './modes/terminal/terminalLog';
+
+  applyTheme(); // the saved theme, before the first paint of the app
+  checkShareHash(); // opened from a shared link?
+
+  /** Global keyboard shortcuts (see src/app/shortcuts.ts). */
+  function onKeydown(e: KeyboardEvent) {
+    if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    const typing =
+      e.target instanceof HTMLElement &&
+      (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+    const id = matchShortcut(e);
+    if (!id) return;
+    if (id === 'help') {
+      if (typing) return; // a question mark is text in a text box
+      shortcutsUi.open = true;
+    } else if (typeof id === 'object') {
+      app.mode = id.mode;
+      persistUi();
+    } else if (!runAction(id)) return;
+    e.preventDefault();
+  }
 
   // Record bus traffic from the start, even while another mode is on screen.
   attachTerminalLog();
@@ -37,6 +67,7 @@
         startSnifferPersistence(),
         startPlotPersistence(),
         startDmxPersistence(),
+        startSimulatorPersistence(),
       ]),
     );
 
@@ -46,11 +77,15 @@
     poller: PollerView,
     sniffer: SnifferView,
     plot: PlotView,
+    simulator: SimulatorView,
     dmx: DmxView,
+    help: HelpView,
     library: LibraryView,
   };
   const View = $derived(views[app.mode]);
 </script>
+
+<svelte:window onkeydown={onKeydown} onhashchange={checkShareHash} />
 
 <div class="shell">
   <SupportBanner />
@@ -64,6 +99,14 @@
 </div>
 <Toasts />
 <ConfirmDialog />
+<ShortcutsDialog />
+<ShareDialog />
+<ImportDialog
+  pending={pendingShare()}
+  allowReplace={false}
+  onimport={() => void confirmShare()}
+  oncancel={cancelShare}
+/>
 
 <style>
   .shell {

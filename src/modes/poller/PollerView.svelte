@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { setShortcuts } from '../../app/shortcuts';
+  import { onDestroy, onMount } from 'svelte';
   import { app } from '../../app/state.svelte';
   import { getDb } from '../../store/db';
   import { liveQueryState } from '../../store/live.svelte';
@@ -113,6 +114,16 @@
   const ms = (v: number | null) => (v === null ? '–' : `${v.toFixed(1)} ms`);
   const ADDR_HEAD = $derived(
     pollRun.job ? formatModicon(pollRun.job.table, 0).charAt(0) + 'xxxx' : '',
+  );
+
+  // Keyboard shortcuts for this page (Ctrl+Enter, Alt+P, Alt+C); removed when the page closes.
+  onMount(() =>
+    setShortcuts({
+      run: () => {
+        if (!pollRun.running && valid) start();
+      },
+      pause: () => void stopPolling(),
+    }),
   );
 </script>
 

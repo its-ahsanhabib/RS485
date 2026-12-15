@@ -11,10 +11,13 @@
     pending,
     onimport,
     oncancel,
+    allowReplace = true,
   }: {
     pending: PendingImport | null;
     onimport: (mode: ImportMode) => void;
     oncancel: () => void;
+    /** Shared links can only be added, never replace what you have. */
+    allowReplace?: boolean;
   } = $props();
 
   let dialog: HTMLDialogElement | undefined = $state();
@@ -45,7 +48,7 @@
 
 <dialog bind:this={dialog} onclose={() => pending && oncancel()} aria-label="Import">
   {#if pending}
-    <h3>Import {pending.fileName}</h3>
+    <h3>{allowReplace ? 'Import' : 'Add from'} {pending.fileName}</h3>
     {#if !pending.result.ok}
       <p class="err">This file can't be imported:</p>
       <ul class="errors">
@@ -73,14 +76,16 @@
             skipped; a record with the same id but different content is added as a copy.</span
           >
         </label>
-        <label>
-          <input type="radio" bind:group={mode} value="replace" />
-          <span
-            ><strong>Replace</strong>: delete your current
-            {present.map((s) => LABEL[s]).join(', ') || 'data'} first, then import. Other sections are
-            left alone.</span
-          >
-        </label>
+        {#if allowReplace}
+          <label>
+            <input type="radio" bind:group={mode} value="replace" />
+            <span
+              ><strong>Replace</strong>: delete your current
+              {present.map((s) => LABEL[s]).join(', ') || 'data'} first, then import. Other sections are
+              left alone.</span
+            >
+          </label>
+        {/if}
       </fieldset>
       <div class="actions">
         <button type="button" onclick={oncancel}>Cancel</button>
@@ -90,7 +95,7 @@
           disabled={total === 0 && mode === 'merge'}
           onclick={() => onimport(mode)}
         >
-          {mode === 'replace' ? 'Replace and import' : 'Merge'}
+          {mode === 'replace' ? 'Replace and import' : allowReplace ? 'Merge' : 'Add to my library'}
         </button>
       </div>
     {/if}

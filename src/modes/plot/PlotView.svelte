@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { setShortcuts } from '../../app/shortcuts';
+  import { onDestroy, onMount } from 'svelte';
   import { getDb } from '../../store/db';
   import { liveQueryState } from '../../store/live.svelte';
   import { saveBlobFile, saveTextFile, timestampedName } from '../../store/fileIO';
@@ -154,6 +155,18 @@
   const livePollerOn = $derived(pollRun.running);
   const sniffOn = $derived(sniff.running);
   void view;
+
+  // Keyboard shortcuts for this page (Ctrl+Enter, Alt+P, Alt+C); removed when the page closes.
+  onMount(() =>
+    setShortcuts({
+      pause: () => {
+        if (live) togglePause();
+      },
+      clear: () => {
+        if (live) clearLive();
+      },
+    }),
+  );
 </script>
 
 <!-- Keyboard shortcuts (arrows, +, −, 0) act on the whole plot area; every one also has a button. -->

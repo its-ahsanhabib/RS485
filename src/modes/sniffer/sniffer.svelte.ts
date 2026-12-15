@@ -11,6 +11,8 @@ import { Emitter } from '../../util/emitter';
 import { throttled } from '../../util/throttle';
 import { toast } from '../../ui/toasts.svelte';
 import { pollRun, stopPolling } from '../poller/poller.svelte';
+import { simUi, stopSimulator } from '../simulator/simulator.svelte';
+import { dmx, stopDmx } from '../dmx/dmx.svelte';
 import { FrameAnalyzer } from './analyzer';
 import { FrameStore, NO_FILTER } from './frameStore';
 import { SnifferPipeline, type SniffFrame } from './pipeline';
@@ -124,6 +126,17 @@ export async function startSniffing(): Promise<string | null> {
   if (pollRun.running) {
     await stopPolling();
     toast('info', 'Polling was stopped: the sniffer is passive and the bus is now read-only.');
+  }
+  if (simUi.running) {
+    stopSimulator();
+    toast(
+      'info',
+      'The simulator was stopped: the sniffer is passive and the bus is now read-only.',
+    );
+  }
+  if (dmx.running) {
+    await stopDmx();
+    toast('info', 'DMX sending was stopped: the sniffer is passive and the bus is now read-only.');
   }
   // From here on nothing in the app can transmit.
   release = lockReadOnly('Sniffer');

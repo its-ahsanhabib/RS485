@@ -17,6 +17,7 @@
   import type { RegisterMapEntry } from '../../store/types';
   import { askConfirm } from '../../ui/confirm.svelte';
   import { toast } from '../../ui/toasts.svelte';
+  import { shareRecord } from '../../app/share.svelte';
 
   let fileInput: HTMLInputElement | undefined = $state();
 
@@ -231,6 +232,11 @@
         >Export JSON</button
       >
       <button type="button" onclick={() => void exportCsv()}>Export CSV</button>
+      <button
+        type="button"
+        onclick={() => void shareRecord('registerMap', pollMap.id!, pollMap.name)}
+        title="Copy a link that contains this map">Share link</button
+      >
       <button type="button" onclick={() => void deleteMap()}>Delete map</button>
     {/if}
   </div>

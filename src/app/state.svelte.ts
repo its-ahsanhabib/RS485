@@ -1,5 +1,5 @@
 import { detectSerialSupport } from '../transport/support';
-import { loadUiSettings, saveUiSettings, type ModeId } from './uiSettings';
+import { loadUiSettings, saveUiSettings, type ModeId, type Theme } from './uiSettings';
 import type { BusSettings } from '../transport/types';
 
 export type PortStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
@@ -12,6 +12,7 @@ export const app = $state({
   mode: initial.mode as ModeId,
   bus: initial.bus as BusSettings,
   bannerDismissed: initial.bannerDismissed,
+  theme: initial.theme as Theme,
   port: {
     status: 'disconnected' as PortStatus,
     kind: null as 'serial' | 'mock' | null,
@@ -29,5 +30,29 @@ export function persistUi(): void {
     mode: app.mode,
     bus: $state.snapshot(app.bus),
     bannerDismissed: app.bannerDismissed,
+    theme: app.theme,
   });
+}
+
+/** Put the chosen theme on the page (`data-theme`); `system` removes the override. */
+export function applyTheme(
+  theme: Theme = app.theme,
+  root: HTMLElement | undefined = typeof document === 'undefined'
+    ? undefined
+    : document.documentElement,
+): void {
+  if (!root) return;
+  if (theme === 'system') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', theme);
+}
+
+export function setTheme(theme: Theme): void {
+  app.theme = theme;
+  applyTheme(theme);
+  persistUi();
+}
+
+/** system → light → dark → system */
+export function cycleTheme(): void {
+  setTheme(app.theme === 'system' ? 'light' : app.theme === 'light' ? 'dark' : 'system');
 }
