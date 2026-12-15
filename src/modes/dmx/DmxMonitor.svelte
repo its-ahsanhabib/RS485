@@ -32,8 +32,10 @@
     const cs = getComputedStyle(c);
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.fillStyle = cs.getPropertyValue('--accent').trim() || '#257de0';
-    const w = c.width / DMX_CHANNELS;
-    for (let i = 0; i < DMX_CHANNELS; i++) {
+    // as many bars as the packet had slots (a 24-slot packet is not squeezed into 512 columns)
+    const n = Math.max(1, Math.min(DMX_CHANNELS, monitor.stats?.lastSlots || DMX_CHANNELS));
+    const w = c.width / n;
+    for (let i = 0; i < n; i++) {
       const h = (lastPacket[i]! / 255) * (c.height - 2);
       if (h > 0) ctx.fillRect(i * w, c.height - h, Math.max(1, w - 0.4), h);
     }
@@ -116,7 +118,7 @@
     bind:this={canvas}
     width="512"
     height="80"
-    aria-label="Levels of the last received packet, channels 1 to 512"
+    aria-label="Levels of the last received packet, one bar per slot"
   ></canvas>
   <div class="row">
     <button type="button" disabled={!stats?.packets} onclick={useReceivedAsOutput}

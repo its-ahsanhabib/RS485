@@ -319,6 +319,78 @@ fs.writeFileSync(mapFile, mapCsv);
   await page.close();
 }
 
+// ---- Other protocols in the Builder: DNP3, BACnet MS/TP, PROFIBUS DP ---------------------------------
+const builderShot = async (name, demoKind, protocolText, setup) => {
+  const page = await newPage();
+  await demo(page, demoKind);
+  await nav(page, 'Builder');
+  await sleep(300);
+  // protocol dropdown: the select that offers the protocol
+  await page.evaluate((t) => {
+    const sel = [...document.querySelectorAll('select')].find((x) =>
+      [...x.options].some((o) => o.textContent.includes(t)),
+    );
+    const opt = [...sel.options].find((o) => o.textContent.includes(t));
+    sel.value = opt.value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }, protocolText);
+  await sleep(300);
+  await setup(page);
+  await page.click('.send-row .primary');
+  await sleep(700);
+  await shot(page, name);
+  await page.close();
+};
+const choose = (page, label, optionText) =>
+  page.evaluate(
+    (l, t) => {
+      const field = [...document.querySelectorAll('.form label, .schema-form .field')].find((n) =>
+        n.textContent.trim().startsWith(l),
+      );
+      const sel = field.querySelector('select');
+      const opt = [...sel.options].find((o) => o.textContent.includes(t));
+      sel.value = opt.value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    label,
+    optionText,
+  );
+await builderShot('dnp3', 'dnp3', 'DNP3', async () => {});
+await builderShot('bacnet', 'bacnet', 'BACnet', async (page) => {
+  await choose(page, 'Message', 'ReadProperty');
+  await sleep(200);
+  await field(page, 'Destination MAC', 5);
+  await choose(page, 'Property', 'object-name');
+});
+await builderShot('profibus', 'profibus', 'PROFIBUS', async (page) => {
+  await choose(page, 'Message', 'Slave diagnosis');
+});
+
+// ---- DMX monitor with scenes and fixtures -----------------------------------------------------------
+{
+  const page = await newPage();
+  await nav(page, 'DMX');
+  await sleep(200);
+  await page.evaluate(() => [...document.querySelectorAll('.warn button')][0]?.click());
+  await sleep(200);
+  await demo(page, 'dmx');
+  await clickText(page, 'button', 'Start monitor');
+  await sleep(1500);
+  await clickText(page, 'button', 'Save as scene');
+  await page.select('select[aria-label="Fixture type"]', 'rgb');
+  await clickText(page, 'button', 'Add fixture');
+  await page.select('select[aria-label="Fixture type"]', 'moving-head');
+  await clickText(page, 'button', 'Add fixture');
+  await sleep(300);
+  await sleep(5000); // let the toast go
+  await page.evaluate(() =>
+    document.querySelector('.monitor')?.scrollIntoView({ block: 'center' }),
+  );
+  await sleep(300);
+  await shot(page, 'dmx-monitor');
+  await page.close();
+}
+
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('done');
