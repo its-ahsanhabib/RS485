@@ -33,6 +33,7 @@
     min-width: 9rem;
   }
   button {
+    white-space: nowrap;
     justify-content: flex-start;
     padding: 0.5rem 0.75rem;
     text-align: left;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Tabs from '../../ui/Tabs.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import { setShortcuts } from '../../app/shortcuts';
   import { onDestroy, onMount } from 'svelte';
   import { getDb } from '../../store/db';
@@ -188,7 +190,7 @@
   <div class="filters" role="toolbar" aria-label="Plot controls">
     <span class="seg" role="group" aria-label="Source">
       <button type="button" class:on={live} aria-pressed={live} onclick={() => setSource('live')}
-        >Live</button
+        ><Icon name="fiber_manual_record" /> Live</button
       >
       <button
         type="button"
@@ -200,20 +202,24 @@
       >
     </span>
     {#if live}
-      <label>
-        Window
-        <select bind:value={plotUi.windowSec}>
-          {#each WINDOWS as w (w.sec)}<option value={w.sec}>{w.label}</option>{/each}
-        </select>
-      </label>
+      <Tabs
+        label="Time window"
+        variant="chips"
+        value={plotUi.windowSec}
+        onchange={(v) => (plotUi.windowSec = v)}
+        items={WINDOWS.map((w) => ({ value: w.sec, label: w.label }))}
+      />
     {/if}
-    <label>
-      Y axis
-      <select bind:value={plotUi.yMode}>
-        <option value="auto">Auto</option>
-        <option value="fixed">Fixed</option>
-      </select>
-    </label>
+    <Tabs
+      label="Y axis"
+      variant="chips"
+      value={plotUi.yMode}
+      onchange={(v) => (plotUi.yMode = v as 'auto' | 'fixed')}
+      items={[
+        { value: 'auto', label: 'Y: auto' },
+        { value: 'fixed', label: 'Y: fixed' },
+      ]}
+    />
     {#if plotUi.yMode === 'fixed'}
       <input
         class="num"
@@ -236,20 +242,21 @@
     <span class="sep"></span>
     {#if live}
       <button type="button" aria-pressed={plotUi.paused} onclick={togglePause}
-        >{plotUi.paused ? 'Resume' : 'Pause'}</button
+        ><Icon name={plotUi.paused ? 'play_arrow' : 'pause'} />
+        {plotUi.paused ? 'Resume' : 'Pause'}</button
       >
     {/if}
     <button type="button" onclick={() => zoom(0.5)} aria-label="Zoom in" title="Zoom in (+)"
-      >＋</button
+      ><Icon name="zoom_in" /></button
     >
     <button type="button" onclick={() => zoom(2)} aria-label="Zoom out" title="Zoom out (−)"
-      >－</button
+      ><Icon name="zoom_out" /></button
     >
     <button type="button" onclick={() => pan(-0.25)} aria-label="Pan left" title="Pan left (←)"
-      >◀</button
+      ><Icon name="chevron_left" /></button
     >
     <button type="button" onclick={() => pan(0.25)} aria-label="Pan right" title="Pan right (→)"
-      >▶</button
+      ><Icon name="chevron_right" /></button
     >
     <button
       type="button"
@@ -260,9 +267,15 @@
       Reset view
     </button>
     <span class="sep"></span>
-    {#if live}<button type="button" onclick={clearLive} disabled={!rows}>Clear</button>{/if}
-    <button type="button" onclick={() => void exportCsv()} disabled={!rows}>Export CSV</button>
-    <button type="button" onclick={() => void exportPng()} disabled={!rows}>Export PNG</button>
+    {#if live}<button type="button" onclick={clearLive} disabled={!rows}
+        ><Icon name="delete_sweep" /> Clear</button
+      >{/if}
+    <button type="button" onclick={() => void exportCsv()} disabled={!rows}
+      ><Icon name="download" /> Export CSV</button
+    >
+    <button type="button" onclick={() => void exportPng()} disabled={!rows}
+      ><Icon name="image" /> Export PNG</button
+    >
   </div>
 
   <div class="filters sources">

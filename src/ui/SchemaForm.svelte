@@ -4,7 +4,7 @@
   import Tabs from './Tabs.svelte';
 
   /** Up to this many options are shown as tabs; longer lists become a type-ahead field. */
-  const MAX_TABS = 14;
+  const MAX_TABS = 20;
 
   let {
     schema,

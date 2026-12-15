@@ -142,7 +142,7 @@ fs.writeFileSync(mapFile, mapCsv);
   await sleep(5500);
   await shot(page, 'poller');
   await nav(page, 'Plot');
-  await page.select('.filters label:nth-child(2) select', '10'); // a 10 s window fills the chart
+  await clickText(page, '[role=tab]', '10 s'); // a 10 s window fills the chart
   await sleep(800);
   await shot(page, 'plot');
   await page.close();
@@ -158,7 +158,7 @@ fs.writeFileSync(mapFile, mapCsv);
   await dark.click('.runbar .primary');
   await sleep(5500);
   await nav(dark, 'Plot');
-  await dark.select('.filters label:nth-child(2) select', '10');
+  await clickText(dark, '[role=tab]', '10 s');
   await sleep(800);
   await shot(dark, 'plot-dark');
   await dark.close();

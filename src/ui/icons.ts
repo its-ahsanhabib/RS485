@@ -89,6 +89,10 @@ import i_hub from '@material-symbols/svg-400/outlined/hub.svg?raw';
 import i_lan from '@material-symbols/svg-400/outlined/lan.svg?raw';
 import i_router from '@material-symbols/svg-400/outlined/router.svg?raw';
 import i_settings from '@material-symbols/svg-400/outlined/settings.svg?raw';
+import i_zoom_in from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
+import i_zoom_out from '@material-symbols/svg-400/outlined/zoom_out.svg?raw';
+import i_fit_screen from '@material-symbols/svg-400/outlined/fit_screen.svg?raw';
+import i_pause_circle from '@material-symbols/svg-400/outlined/pause_circle.svg?raw';
 
 export const ICONS = {
   usb: i_usb,
@@ -179,6 +183,10 @@ export const ICONS = {
   lan: i_lan,
   router: i_router,
   settings: i_settings,
+  zoom_in: i_zoom_in,
+  zoom_out: i_zoom_out,
+  fit_screen: i_fit_screen,
+  pause_circle: i_pause_circle,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { app, persistUi } from '../app/state.svelte';
 
   function dismiss() {
@@ -11,7 +12,7 @@
   <div class="banner" role="alert">
     <strong>Offline mode.</strong>
     {app.support.reason} You can still build packets, manage the JSON library and view imported captures.
-    <button onclick={dismiss} aria-label="Dismiss">Dismiss</button>
+    <button onclick={dismiss} aria-label="Dismiss"><Icon name="close" /> Dismiss</button>
   </div>
 {/if}
 

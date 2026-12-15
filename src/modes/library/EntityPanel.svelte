@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { onDestroy } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { getDb } from '../../store/db';
@@ -98,7 +99,7 @@
       Export selected
     </button>
     <button type="button" disabled={!picked.length} onclick={() => void remove(picked)}
-      >Delete selected</button
+      ><Icon name="delete" /> Delete selected</button
     >
   </div>
 
@@ -136,13 +137,17 @@
             <button
               type="button"
               onclick={() => void shareRecord('registerMap', r.id, r.name)}
-              title="Copy a link that contains this map">Share</button
+              title="Copy a link that contains this map"><Icon name="share" /> Share</button
             >
           {/if}
           {#if kind === 'captures'}
-            <button type="button" onclick={() => void exportCaptureCsv(r.id)}>CSV</button>
+            <button type="button" onclick={() => void exportCaptureCsv(r.id)}
+              ><Icon name="download" /> CSV</button
+            >
           {/if}
-          <button type="button" onclick={() => void remove([r.id])}>Delete</button>
+          <button type="button" onclick={() => void remove([r.id])}
+            ><Icon name="delete" /> Delete</button
+          >
         </li>
       {/each}
     </ul>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { shareUi } from '../app/share.svelte';
 
   let dialog: HTMLDialogElement | undefined = $state();
@@ -29,7 +30,9 @@
     aria-label="Link"
   />
   <div class="actions">
-    <button type="button" class="primary" onclick={() => dialog?.close()}>Done</button>
+    <button type="button" class="primary" onclick={() => dialog?.close()}
+      ><Icon name="check_circle" /> Done</button
+    >
   </div>
 </dialog>
 

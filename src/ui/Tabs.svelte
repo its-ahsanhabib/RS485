@@ -59,7 +59,7 @@
 
 <div
   bind:this={root}
-  class="tabs {variant}"
+  class="tabs {variant === 'tabs' ? 'strip' : 'chips'}"
   role="tablist"
   aria-label={label}
   tabindex="-1"
@@ -102,16 +102,16 @@
     background: var(--panel-2);
   }
   /* underlined strip */
-  .tabs.tabs {
+  .tabs.strip {
     border-bottom: 1px solid var(--border);
     margin-bottom: 0.5rem;
   }
-  .tabs.tabs .tab {
+  .tabs.strip .tab {
     border-radius: var(--radius) var(--radius) 0 0;
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
   }
-  .tabs.tabs .tab.active {
+  .tabs.strip .tab.active {
     color: var(--accent);
     font-weight: 600;
     background: var(--panel);

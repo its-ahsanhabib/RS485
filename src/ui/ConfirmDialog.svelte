@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { answerConfirm, confirmState } from './confirm.svelte';
 
   let dialog: HTMLDialogElement | undefined = $state();
@@ -17,7 +18,7 @@
 >
   <p>{confirmState.message}</p>
   <div class="actions">
-    <button type="button" onclick={() => answerConfirm(false)}>Cancel</button>
+    <button type="button" onclick={() => answerConfirm(false)}><Icon name="close" /> Cancel</button>
     <button
       type="button"
       class={confirmState.danger ? 'danger' : 'primary'}

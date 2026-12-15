@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { countRecords, type ImportMode, type ParseResult } from '../../store/exportImport';
   import { SECTIONS } from '../../store/types';
 
@@ -55,7 +56,8 @@
         {#each pending.result.errors as e, i (i)}<li>{e}</li>{/each}
       </ul>
       <div class="actions">
-        <button type="button" class="primary" onclick={oncancel}>Close</button>
+        <button type="button" class="primary" onclick={oncancel}><Icon name="close" /> Close</button
+        >
       </div>
     {:else if counts}
       <p>
@@ -88,7 +90,7 @@
         {/if}
       </fieldset>
       <div class="actions">
-        <button type="button" onclick={oncancel}>Cancel</button>
+        <button type="button" onclick={oncancel}><Icon name="close" /> Cancel</button>
         <button
           type="button"
           class={mode === 'replace' ? 'danger' : 'primary'}

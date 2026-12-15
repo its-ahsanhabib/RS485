@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import Tabs from '../../ui/Tabs.svelte';
   import { onMount } from 'svelte';
   import { app } from '../../app/state.svelte';
@@ -129,13 +130,13 @@
 
   <div class="card controls">
     {#if simUi.running}
-      <button type="button" onclick={() => stopSimulator()}>Stop</button>
+      <button type="button" onclick={() => stopSimulator()}><Icon name="stop" /> Stop</button>
       <span class="live" aria-live="polite"
         >● Answering as unit {engine.unit} ({simUi.protocol === 'rtu' ? 'RTU' : 'ASCII'})</span
       >
     {:else}
       <button type="button" class="primary" disabled={!connected || locked} onclick={start}
-        >Start simulator</button
+        ><Icon name="play_arrow" /> Start simulator</button
       >
       {#if !connected}<span class="muted">Connect a port first.</span>{:else if locked}<span
           class="err">Transmit is disabled: {app.port.readOnlyBy} is active.</span
@@ -153,16 +154,16 @@
         onchange={(e) => setUnit(Number(e.currentTarget.value))}
       />
     </label>
-    <label>
-      Protocol
-      <select
-        value={simUi.protocol}
-        onchange={(e) => setProtocol(e.currentTarget.value as 'rtu' | 'ascii')}
-      >
-        <option value="rtu">Modbus RTU</option>
-        <option value="ascii">Modbus ASCII</option>
-      </select>
-    </label>
+    <Tabs
+      label="Protocol"
+      variant="chips"
+      value={simUi.protocol}
+      onchange={(v) => setProtocol(v as 'rtu' | 'ascii')}
+      items={[
+        { value: 'rtu', label: 'Modbus RTU' },
+        { value: 'ascii', label: 'Modbus ASCII' },
+      ]}
+    />
   </div>
 
   <div class="card counters" aria-label="Statistics">
@@ -194,7 +195,11 @@
       <dt>Echoes ignored</dt>
       <dd>{st.echoes}</dd>
     </div>
-    <div><button type="button" onclick={() => engine.resetStats()}>Reset</button></div>
+    <div>
+      <button type="button" onclick={() => engine.resetStats()}
+        ><Icon name="restart_alt" /> Reset</button
+      >
+    </div>
   </div>
 
   <div class="card">
@@ -219,18 +224,20 @@
         type="button"
         onclick={() => page(-1)}
         disabled={simUi.from === 0}
-        aria-label="Previous page">◀</button
+        aria-label="Previous page"><Icon name="chevron_left" /></button
       >
-      <button type="button" onclick={() => page(1)} aria-label="Next page">▶</button>
+      <button type="button" onclick={() => page(1)} aria-label="Next page"
+        ><Icon name="chevron_right" /></button
+      >
       <span class="muted">{simUi.from}–{Math.min(65535, simUi.from + ROWS - 1)}</span>
       <span class="spacer"></span>
       <button
         type="button"
         onclick={loadDemo}
         title="holding[i] = i, input[i] = 1000 + i, alternating bits (first 200)"
-        >Load demo data</button
+        ><Icon name="science" /> Load demo data</button
       >
-      <button type="button" onclick={clearAll}>Clear all</button>
+      <button type="button" onclick={clearAll}><Icon name="delete_sweep" /> Clear all</button>
     </div>
 
     <table>
@@ -312,7 +319,7 @@
         aria-label="Value"
       />
       <button type="button" onclick={() => fillRange(simUi.table, fillFrom, fillTo, fillValue)}
-        >Fill range</button
+        ><Icon name="tune" /> Fill range</button
       >
     </div>
   </div>
@@ -347,7 +354,7 @@
           bind:value={gen.periodS}
         /></label
       >
-      <button type="button" onclick={addGen}>Add</button>
+      <button type="button" onclick={addGen}><Icon name="add" /> Add</button>
     </div>
     {#if simUi.generators.length}
       <ul class="gens">

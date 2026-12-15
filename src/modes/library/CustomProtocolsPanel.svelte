@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { onDestroy } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { getDb } from '../../store/db';
@@ -148,8 +149,9 @@
                 Not loaded: {customState.problems[d.id]![0]}
               </div>{/if}
           </div>
-          <button type="button" onclick={() => load(d)}>Edit</button>
-          <button type="button" onclick={() => void remove(d)}>Delete</button>
+          <button type="button" onclick={() => load(d)}><Icon name="edit" /> Edit</button>
+          <button type="button" onclick={() => void remove(d)}><Icon name="delete" /> Delete</button
+          >
         </li>
       {/each}
     </ul>
@@ -161,10 +163,10 @@
     <div class="edhead">
       <h3>{editingId ? `Editing “${editingId}”` : 'New protocol'}</h3>
       <span class="spacer"></span>
-      <button type="button" onclick={fresh}>New from template</button>
-      <button type="button" onclick={format}>Format</button>
+      <button type="button" onclick={fresh}><Icon name="add" /> New from template</button>
+      <button type="button" onclick={format}><Icon name="data_object" /> Format</button>
       <button type="button" class="primary" disabled={!check.def} onclick={() => void save()}
-        >Save protocol</button
+        ><Icon name="save" /> Save protocol</button
       >
     </div>
     <textarea
@@ -195,7 +197,8 @@
           <button
             type="button"
             disabled={!sample}
-            onclick={() => (tryHex = sample ? formatHex(sample) : '')}>Insert a sample frame</button
+            onclick={() => (tryHex = sample ? formatHex(sample) : '')}
+            ><Icon name="add" /> Insert a sample frame</button
           >
           <input
             class="mono grow"

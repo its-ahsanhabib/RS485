@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { DMX_CHANNELS } from '../../protocols/dmx';
   import {
     addChase,
@@ -91,14 +92,20 @@
             aria-label="Scene name"
             onchange={(e) => renameScene(s.id, e.currentTarget.value)}
           />
-          <button type="button" onclick={() => recallScene(s.id)}>Recall</button>
-          <button type="button" onclick={() => recallScene(s.id, 0)}>Jump</button>
+          <button type="button" onclick={() => recallScene(s.id)}
+            ><Icon name="play_arrow" /> Recall</button
+          >
+          <button type="button" onclick={() => recallScene(s.id, 0)}
+            ><Icon name="bolt" /> Jump</button
+          >
           <button
             type="button"
             onclick={() => updateScene(s.id)}
-            title="Replace with the current levels">Update</button
+            title="Replace with the current levels"><Icon name="save" /> Update</button
           >
-          <button type="button" class="danger" onclick={() => deleteScene(s.id)}>Delete</button>
+          <button type="button" class="danger" onclick={() => deleteScene(s.id)}
+            ><Icon name="delete" /> Delete</button
+          >
         </li>
       {/each}
     </ul>
@@ -113,9 +120,11 @@
   </p>
   <div class="row">
     <button type="button" onclick={() => addChase('')} disabled={show.scenes.length === 0}
-      >New chase</button
+      ><Icon name="add" /> New chase</button
     >
-    {#if show.playing}<button type="button" onclick={stopChase}>Stop chase</button>{/if}
+    {#if show.playing}<button type="button" onclick={stopChase}
+        ><Icon name="stop" /> Stop chase</button
+      >{/if}
   </div>
   {#each show.chases as c (c.id)}
     <div class="chase" class:playing={show.playing?.chaseId === c.id}>
@@ -123,7 +132,7 @@
         <input class="name" type="text" bind:value={c.name} aria-label="Chase name" />
         <label class="check"><input type="checkbox" bind:checked={c.loop} /> Loop</label>
         {#if show.playing?.chaseId === c.id}
-          <button type="button" onclick={stopChase}>Stop</button>
+          <button type="button" onclick={stopChase}><Icon name="stop" /> Stop</button>
           <span class="live" aria-live="polite"
             >● Step {show.playing.step + 1}{show.playing.fading ? ' (fading)' : ''}</span
           >
@@ -132,10 +141,12 @@
             type="button"
             class="primary"
             disabled={c.steps.length === 0}
-            onclick={() => playChase(c.id)}>Play</button
+            onclick={() => playChase(c.id)}><Icon name="play_arrow" /> Play</button
           >
         {/if}
-        <button type="button" class="danger" onclick={() => deleteChase(c.id)}>Delete</button>
+        <button type="button" class="danger" onclick={() => deleteChase(c.id)}
+          ><Icon name="delete" /> Delete</button
+        >
       </div>
       {#if c.steps.length}
         <table>
@@ -191,7 +202,7 @@
           {#each show.scenes as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
         </select>
         <button type="button" onclick={() => addStep(c.id)} disabled={show.scenes.length === 0}
-          >Add step</button
+          ><Icon name="add" /> Add step</button
         >
       </div>
     </div>
@@ -208,7 +219,9 @@
     <select bind:value={newPreset} aria-label="Fixture type">
       {#each FIXTURE_PRESETS as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
     </select>
-    <button type="button" onclick={() => addFixture(newPreset)}>Add fixture</button>
+    <button type="button" onclick={() => addFixture(newPreset)}
+      ><Icon name="add" /> Add fixture</button
+    >
   </div>
   {#each problems as p (p.message)}<p class="bad" role="alert">{p.message}</p>{/each}
   {#each show.fixtures as f (f.id)}
@@ -231,7 +244,9 @@
           />
         </label>
         <span class="muted small">{preset?.name ?? 'unknown type'}</span>
-        <button type="button" class="danger" onclick={() => removeFixture(f.id)}>Remove</button>
+        <button type="button" class="danger" onclick={() => removeFixture(f.id)}
+          ><Icon name="delete" /> Remove</button
+        >
       </div>
       {#if preset}
         <div class="chs">

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Tabs from '../../ui/Tabs.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import { setShortcuts } from '../../app/shortcuts';
   import { onDestroy, onMount } from 'svelte';
   import { app, persistUi } from '../../app/state.svelte';
@@ -127,9 +129,20 @@
     </ul>
   </details>
 
+  <Tabs
+    label="Protocol"
+    variant="chips"
+    value={sniff.protocolId}
+    onchange={(v) => (sniff.protocolId = v)}
+    disabled={sniff.running || sniff.loading || !!sniff.viewing}
+    items={protocols.map((p) => ({ value: p.id, label: p.label, title: p.description }))}
+  />
+
   <div class="card controls">
     {#if sniff.running}
-      <button type="button" onclick={() => void stopSniffing()}>Stop and save</button>
+      <button type="button" onclick={() => void stopSniffing()}
+        ><Icon name="stop" /> Stop and save</button
+      >
       <span class="live" aria-live="polite">● Sniffing {busLabel(app.bus)}</span>
     {:else}
       <button
@@ -137,8 +150,7 @@
         class="primary"
         disabled={!connected || sniff.loading}
         onclick={() => void start()}
-      >
-        Start sniffing
+        ><Icon name="play_arrow" /> Start sniffing
       </button>
       {#if !connected}<span class="muted"
           >Connect a port, or open the “Demo: bus traffic” port.</span
@@ -147,18 +159,7 @@
     <label class="check" title="Store every frame in the browser, in batches">
       <input type="checkbox" bind:checked={sniff.recording} disabled={sniff.running} /> Record to a capture
     </label>
-    <label
-      title="How to find frames, and how to read them. Fixed while sniffing or viewing a capture."
-    >
-      Protocol
-      <select
-        bind:value={sniff.protocolId}
-        disabled={sniff.running || sniff.loading || !!sniff.viewing}
-      >
-        {#each protocols as p (p.id)}<option value={p.id} title={p.description}>{p.label}</option
-          >{/each}
-      </select>
-    </label>
+
     <span class="spacer"></span>
     {#if proto.usesGap}
       <label>
@@ -204,13 +205,13 @@
           void exportToFile(
             { captures: [sniff.lastCapture!.id] },
             `capture "${sniff.lastCapture!.name}"`,
-          )}>Export JSON</button
+          )}><Icon name="download" /> Export JSON</button
       >
       <button type="button" onclick={() => void exportCaptureCsv(sniff.lastCapture!.id)}
-        >Export CSV</button
+        ><Icon name="download" /> Export CSV</button
       >
       <button type="button" onclick={() => ((app.mode = 'library'), persistUi())}
-        >Open Library</button
+        ><Icon name="folder_open" /> Open Library</button
       >
     </div>
   {/if}
@@ -256,7 +257,7 @@
         Viewing capture <strong>{sniff.viewing.name}</strong>{sniff.viewing.truncated
           ? ' (newest 200,000 frames)'
           : ''}
-        <button type="button" onclick={backToLive}>Back to live</button>
+        <button type="button" onclick={backToLive}><Icon name="undo" /> Back to live</button>
       </span>
     {:else}
       <label>
@@ -320,7 +321,9 @@
     <label class="check"
       ><input type="checkbox" bind:checked={sniff.autoscroll} /> Follow newest</label
     >
-    <button type="button" onclick={clearTable} disabled={!!sniff.viewing}>Clear table</button>
+    <button type="button" onclick={clearTable} disabled={!!sniff.viewing}
+      ><Icon name="delete_sweep" /> Clear table</button
+    >
     <span class="muted count">{rows.toLocaleString()} shown</span>
   </div>
 

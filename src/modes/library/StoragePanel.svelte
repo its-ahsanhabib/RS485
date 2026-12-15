@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { onMount } from 'svelte';
   import { ensurePersistence, refreshStorage, storageState } from '../../store/state.svelte';
   import { formatBytes, requestPersistence } from '../../store/storage';
@@ -40,7 +41,7 @@
       <span class="warn" title="Without it the browser may clear data under storage pressure"
         >○ Not persistent</span
       >
-      <button type="button" onclick={persist}>Request persistence</button>
+      <button type="button" onclick={persist}><Icon name="lock" /> Request persistence</button>
     {/if}
   {/if}
 </div>

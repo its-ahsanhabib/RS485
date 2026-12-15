@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { onDestroy } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { app } from '../../app/state.svelte';
@@ -165,8 +166,7 @@
           packets.filter((p) => selected.has(p.id)).map((p) => p.id),
           `${selectedCount} packet${selectedCount === 1 ? '' : 's'}`,
         )}
-    >
-      Delete selected
+      ><Icon name="delete" /> Delete selected
     </button>
   </div>
 
@@ -219,16 +219,21 @@
               title={canEditInBuilder(p)
                 ? 'Open in the builder'
                 : `No builder for ${p.protocol} yet`}
-              onclick={() => edit(p)}>Edit</button
+              onclick={() => edit(p)}><Icon name="edit" /> Edit</button
             >
-            <button type="button" onclick={() => (details = p)}>Details</button>
-            <button type="button" onclick={() => void duplicate(p)}>Duplicate</button>
+            <button type="button" onclick={() => (details = p)}><Icon name="info" /> Details</button
+            >
+            <button type="button" onclick={() => void duplicate(p)}
+              ><Icon name="content_copy" /> Duplicate</button
+            >
             <button
               type="button"
               onclick={() => void shareRecord('packet', p.id, p.name)}
-              title="Copy a link that contains this packet">Share</button
+              title="Copy a link that contains this packet"><Icon name="share" /> Share</button
             >
-            <button type="button" onclick={() => void remove([p.id], `"${p.name}"`)}>Delete</button>
+            <button type="button" onclick={() => void remove([p.id], `"${p.name}"`)}
+              ><Icon name="delete" /> Delete</button
+            >
           </div>
         </li>
       {/each}

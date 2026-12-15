@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { pollMap, pollUi } from './poller.svelte';
   import { getDb } from '../../store/db';
   import { createRegisterMap } from '../../store/repo';
@@ -204,8 +205,10 @@
   <summary>Register map{pollMap.name ? `: ${pollMap.name}` : ''}</summary>
 
   <div class="bar">
-    <button type="button" onclick={() => void newMap()}>New map</button>
-    <button type="button" onclick={() => fileInput?.click()}>Import JSON / CSV…</button>
+    <button type="button" onclick={() => void newMap()}><Icon name="add" /> New map</button>
+    <button type="button" onclick={() => fileInput?.click()}
+      ><Icon name="upload" /> Import JSON / CSV…</button
+    >
     <input
       bind:this={fileInput}
       type="file"
@@ -229,15 +232,19 @@
         type="button"
         onclick={() =>
           void exportToFile({ registerMaps: [pollMap.id!] }, `register map "${pollMap.name}"`)}
-        >Export JSON</button
+        ><Icon name="download" /> Export JSON</button
       >
-      <button type="button" onclick={() => void exportCsv()}>Export CSV</button>
+      <button type="button" onclick={() => void exportCsv()}
+        ><Icon name="download" /> Export CSV</button
+      >
       <button
         type="button"
         onclick={() => void shareRecord('registerMap', pollMap.id!, pollMap.name)}
-        title="Copy a link that contains this map">Share link</button
+        title="Copy a link that contains this map"><Icon name="share" /> Share link</button
       >
-      <button type="button" onclick={() => void deleteMap()}>Delete map</button>
+      <button type="button" onclick={() => void deleteMap()}
+        ><Icon name="delete" /> Delete map</button
+      >
     {/if}
   </div>
 
@@ -252,7 +259,7 @@
     <p class="muted">
       This register map no longer exists.
       <button type="button" onclick={() => (pollUi.draft.registerMapId = null)}
-        >Clear selection</button
+        ><Icon name="close" /> Clear selection</button
       >
     </p>
   {:else}
@@ -410,7 +417,7 @@
       </table>
     </div>
     <div class="bar">
-      <button type="button" onclick={() => void addEntry()}>Add entry</button>
+      <button type="button" onclick={() => void addEntry()}><Icon name="add" /> Add entry</button>
       <span class="muted"
         >{pollMap.entries.length} entr{pollMap.entries.length === 1 ? 'y' : 'ies'} · changes save automatically
         · "Chars" is the number of registers of a text value (2 characters each)</span

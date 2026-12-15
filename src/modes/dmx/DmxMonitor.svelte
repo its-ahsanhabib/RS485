@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { app } from '../../app/state.svelte';
   import { DMX_CHANNELS } from '../../protocols/dmx';
   import { toast } from '../../ui/toasts.svelte';
@@ -58,14 +59,14 @@
   </p>
   <div class="row">
     {#if monitor.running}
-      <button type="button" onclick={stopMonitor}>Stop monitor</button>
+      <button type="button" onclick={stopMonitor}><Icon name="stop" /> Stop monitor</button>
       <span class="live" aria-live="polite">● Listening</span>
     {:else}
       <button
         type="button"
         class="primary"
         disabled={!connected || !ok || dmx.running}
-        onclick={start}>Start monitor</button
+        onclick={start}><Icon name="play_arrow" /> Start monitor</button
       >
       {#if !connected}<span class="muted">Connect a port first.</span>
       {:else if !ok}<span class="muted">Needs the DMX settings (250000 8N2).</span>
@@ -122,7 +123,7 @@
   ></canvas>
   <div class="row">
     <button type="button" disabled={!stats?.packets} onclick={useReceivedAsOutput}
-      >Copy to output</button
+      ><Icon name="content_copy" /> Copy to output</button
     >
     <button
       type="button"
@@ -131,7 +132,7 @@
         useReceivedAsOutput();
         saveScene('Received');
         toast('info', 'Saved as the scene “Received”');
-      }}>Save as scene</button
+      }}><Icon name="bookmark_add" /> Save as scene</button
     >
   </div>
 </div>

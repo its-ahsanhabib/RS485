@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Tabs from '../../ui/Tabs.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import { setShortcuts } from '../../app/shortcuts';
   import { onDestroy, onMount } from 'svelte';
   import { app } from '../../app/state.svelte';
@@ -105,10 +107,16 @@
     }}
   >
     <div class="row">
-      <fieldset class="seg" aria-label="Send format">
-        <label><input type="radio" bind:group={format} value="hex" /> HEX</label>
-        <label><input type="radio" bind:group={format} value="ascii" /> ASCII</label>
-      </fieldset>
+      <Tabs
+        label="Send format"
+        variant="chips"
+        value={format}
+        onchange={(v) => (format = v)}
+        items={[
+          { value: 'hex', label: 'HEX' },
+          { value: 'ascii', label: 'ASCII' },
+        ]}
+      />
       <input
         class="mono grow"
         type="text"
@@ -122,7 +130,7 @@
         aria-label="Data to send"
         aria-invalid={composed.error ? 'true' : undefined}
       />
-      <button type="submit" class="primary" disabled={!canSend}>Send</button>
+      <button type="submit" class="primary" disabled={!canSend}><Icon name="send" /> Send</button>
     </div>
     <div class="row opts">
       <label>
@@ -164,7 +172,9 @@
         />
         ms
       </label>
-      <button type="button" onclick={doBreak} disabled={!connected || locked}>Send BREAK</button>
+      <button type="button" onclick={doBreak} disabled={!connected || locked}
+        ><Icon name="bolt" /> Send BREAK</button
+      >
     </div>
     {#if sendError}<p class="err" role="alert">{sendError}</p>{/if}
     {#if locked}<p class="err">Transmit is disabled: {app.port.readOnlyBy} is active.</p>{/if}
@@ -172,13 +182,21 @@
   </form>
 
   <div class="toolbar">
-    <fieldset class="seg" aria-label="Display">
-      <label><input type="radio" bind:group={viewMode} value="hex" /> HEX</label>
-      <label><input type="radio" bind:group={viewMode} value="ascii" /> ASCII</label>
-      <label><input type="radio" bind:group={viewMode} value="both" /> Both</label>
-    </fieldset>
-    <button onclick={togglePause} aria-pressed={paused}>{paused ? 'Resume' : 'Pause'}</button>
-    <button onclick={clearLog}>Clear</button>
+    <Tabs
+      label="Display"
+      variant="chips"
+      value={viewMode}
+      onchange={(v) => (viewMode = v)}
+      items={[
+        { value: 'hex', label: 'HEX' },
+        { value: 'ascii', label: 'ASCII' },
+        { value: 'both', label: 'Both' },
+      ]}
+    />
+    <button onclick={togglePause} aria-pressed={paused}
+      ><Icon name={paused ? 'play_arrow' : 'pause'} /> {paused ? 'Resume' : 'Pause'}</button
+    >
+    <button onclick={clearLog}><Icon name="delete_sweep" /> Clear</button>
     <label><input type="checkbox" bind:checked={autoscroll} /> Autoscroll</label>
     <span class="muted count">
       {count.toLocaleString()} lines{#if terminalLog.length >= MAX_LINES}
@@ -255,11 +273,6 @@
     border-radius: var(--radius);
     padding: 0.2rem 0.5rem;
     margin: 0;
-  }
-  .seg label {
-    display: inline-flex;
-    gap: 0.25rem;
-    align-items: center;
   }
   .preview {
     color: var(--text);

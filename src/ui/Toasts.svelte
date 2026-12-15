@@ -1,12 +1,24 @@
 <script lang="ts">
   import { dismissToast, toasts } from './toasts.svelte';
+  import Icon from './Icon.svelte';
+  import type { IconName } from './icons';
+
+  const ICON: Record<string, IconName> = {
+    success: 'check_circle',
+    error: 'error',
+    warning: 'warning',
+    info: 'info',
+  };
 </script>
 
 <div class="toasts" role="status" aria-live="polite">
   {#each toasts.items as t (t.id)}
     <div class="toast {t.kind}">
-      <span>{t.text}</span>
-      <button type="button" aria-label="Dismiss" onclick={() => dismissToast(t.id)}>×</button>
+      <Icon name={ICON[t.kind] ?? 'info'} size={20} />
+      <span class="text">{t.text}</span>
+      <button type="button" aria-label="Dismiss" onclick={() => dismissToast(t.id)}
+        ><Icon name="close" size={16} /></button
+      >
     </div>
   {/each}
 </div>
@@ -39,6 +51,15 @@
   }
   .toast.success {
     border-left-color: var(--ok);
+  }
+  .toast.success :global(.icon) {
+    color: var(--ok);
+  }
+  .toast.error :global(.icon) {
+    color: var(--err);
+  }
+  .toast.info :global(.icon) {
+    color: var(--accent);
   }
   .toast.error {
     border-left-color: var(--err);

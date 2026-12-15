@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import Tabs from '../../ui/Tabs.svelte';
   import { onDestroy } from 'svelte';
   import { getDb } from '../../store/db';
@@ -115,10 +116,10 @@
       onchange={onPick}
     />
     <button type="button" onclick={() => fileInput?.click()} disabled={dbState.status !== 'ok'}
-      >Import…</button
+      ><Icon name="upload" /> Import…</button
     >
     <button type="button" onclick={() => void exportToFile()} disabled={dbState.status !== 'ok'}
-      >Export all</button
+      ><Icon name="download" /> Export all</button
     >
   </header>
 

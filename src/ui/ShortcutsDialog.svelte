@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { SHORTCUT_LIST } from '../app/shortcuts';
   import { shortcutsUi } from '../app/shortcutsUi.svelte';
 
@@ -25,7 +26,9 @@
     </tbody>
   </table>
   <div class="actions">
-    <button type="button" class="primary" onclick={() => dialog?.close()}>Close</button>
+    <button type="button" class="primary" onclick={() => dialog?.close()}
+      ><Icon name="close" /> Close</button
+    >
   </div>
 </dialog>
 

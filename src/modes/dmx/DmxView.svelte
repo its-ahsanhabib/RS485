@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Tabs from '../../ui/Tabs.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import { setShortcuts } from '../../app/shortcuts';
   import { onMount } from 'svelte';
   import { app } from '../../app/state.svelte';
@@ -111,19 +113,19 @@
         {#if connected}Disconnect, apply the DMX settings and reconnect.{/if}
       </span>
       <button type="button" disabled={connected} onclick={() => applyDmxBus()}
-        >Use DMX settings (250000 8N2)</button
+        ><Icon name="tune" /> Use DMX settings (250000 8N2)</button
       >
     </div>
   {/if}
 
   <div class="card controls">
     {#if dmx.running}
-      <button type="button" onclick={() => void stopDmx()}>Stop</button>
+      <button type="button" onclick={() => void stopDmx()}><Icon name="stop" /> Stop</button>
       <span class="live" aria-live="polite">● Sending · {dmx.packets.toLocaleString()} packets</span
       >
     {:else}
       <button type="button" class="primary" disabled={!connected || !bus || locked} onclick={start}
-        >Start sending</button
+        ><Icon name="play_arrow" /> Start sending</button
       >
       {#if !connected}<span class="muted">Connect a port first.</span>{:else if locked}<span
           class="err">Transmit is disabled: {app.port.readOnlyBy} is active.</span
@@ -146,15 +148,28 @@
         onchange={setup}
       /> Hz
     </label>
-    <label
-      title="Signal: hold the line low with the port's BREAK control. Baud: send a 0x00 at a lower baud rate (for adapters that cannot do the first; slower, capped at 20 Hz)"
-    >
-      BREAK by
-      <select bind:value={dmx.breakMethod} onchange={setup} aria-label="BREAK method">
-        <option value="signal">control signal</option>
-        <option value="baud">baud-rate trick</option>
-      </select>
-    </label>
+    <Tabs
+      label="BREAK method"
+      variant="chips"
+      value={dmx.breakMethod}
+      onchange={(v) => {
+        dmx.breakMethod = v;
+        setup();
+      }}
+      items={[
+        {
+          value: 'signal',
+          label: 'BREAK: control signal',
+          title: "Hold the line low with the port's BREAK control",
+        },
+        {
+          value: 'baud',
+          label: 'BREAK: baud-rate trick',
+          title:
+            'Send a 0x00 at a lower baud rate, for adapters that cannot do the first. Slower: at most 20 Hz',
+        },
+      ]}
+    />
     <label>
       BREAK
       <input
@@ -175,8 +190,12 @@
 
   <div class="card tools">
     <div class="bigbtns">
-      <button type="button" onclick={() => setRange(1, DMX_CHANNELS, 0)}>Blackout</button>
-      <button type="button" onclick={() => setRange(1, DMX_CHANNELS, 255)}>All full</button>
+      <button type="button" onclick={() => setRange(1, DMX_CHANNELS, 0)}
+        ><Icon name="dark_mode" /> Blackout</button
+      >
+      <button type="button" onclick={() => setRange(1, DMX_CHANNELS, 255)}
+        ><Icon name="light_mode" /> All full</button
+      >
       <button type="button" onclick={() => setRange(dmx.page * PAGE + 1, (dmx.page + 1) * PAGE, 0)}
         >Page → 0</button
       >
@@ -185,7 +204,7 @@
         onclick={() => setRange(dmx.page * PAGE + 1, (dmx.page + 1) * PAGE, 255)}>Page → 255</button
       >
       <button type="button" onclick={() => ramp(dmx.page * PAGE + 1, (dmx.page + 1) * PAGE)}
-        >Page ramp</button
+        ><Icon name="show_chart" /> Page ramp</button
       >
     </div>
     <div class="range">
@@ -202,7 +221,9 @@
       <input class="n" type="number" min="1" max="512" bind:value={to} aria-label="To channel" />
       =
       <input class="n" type="number" min="0" max="255" bind:value={level} aria-label="Value" />
-      <button type="button" onclick={() => setRange(from, to, level)}>Apply</button>
+      <button type="button" onclick={() => setRange(from, to, level)}
+        ><Icon name="check_circle" /> Apply</button
+      >
     </div>
   </div>
 

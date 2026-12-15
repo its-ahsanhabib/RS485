@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Tabs from '../../ui/Tabs.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import { setShortcuts } from '../../app/shortcuts';
   import { onDestroy, onMount } from 'svelte';
   import { app } from '../../app/state.svelte';
@@ -53,11 +55,10 @@
       : { ...defaultJob() };
   }
 
-  function onFcChange(ev: Event) {
-    const fc = Number((ev.currentTarget as HTMLSelectElement).value) as 1 | 2 | 3 | 4;
+  function onFcChange(fc: number) {
     const wasDefault = draft.maxPerRequest === maxPerRequestLimit(draft.fc);
-    draft.fc = fc;
-    if (wasDefault) draft.maxPerRequest = maxPerRequestLimit(fc);
+    draft.fc = fc as 1 | 2 | 3 | 4;
+    if (wasDefault) draft.maxPerRequest = maxPerRequestLimit(fc as 1 | 2 | 3 | 4);
   }
 
   async function saveJob(asNew = false) {
@@ -147,9 +148,11 @@
         {saved ? 'Save' : 'Save job'}
       </button>
       {#if saved}<button type="button" disabled={!valid} onclick={() => void saveJob(true)}
-          >Save as new</button
+          ><Icon name="save_as" /> Save as new</button
         >{/if}
-      {#if saved}<button type="button" onclick={() => void deleteJob()}>Delete</button>{/if}
+      {#if saved}<button type="button" onclick={() => void deleteJob()}
+          ><Icon name="delete" /> Delete</button
+        >{/if}
       {#if dirty}<span class="muted">{saved ? 'unsaved changes' : 'not saved to the library'}</span
         >{/if}
     </div>
@@ -165,16 +168,22 @@
           aria-invalid={errors.slave ? 'true' : undefined}
         /><small class="err">{errors.slave ?? ''}</small></label
       >
-      <label>
-        Function
-        <select value={draft.fc} onchange={onFcChange}>
-          <option value={1}>01 Coils</option>
-          <option value={2}>02 Discrete inputs</option>
-          <option value={3}>03 Holding registers</option>
-          <option value={4}>04 Input registers</option>
-        </select>
+      <div class="fc">
+        <span class="lbl">Function</span>
+        <Tabs
+          label="Function"
+          variant="chips"
+          value={draft.fc}
+          onchange={onFcChange}
+          items={[
+            { value: 1, label: '01 Coils' },
+            { value: 2, label: '02 Discrete inputs' },
+            { value: 3, label: '03 Holding registers' },
+            { value: 4, label: '04 Input registers' },
+          ]}
+        />
         <small class="err">{errors.fc ?? ''}</small>
-      </label>
+      </div>
       <label
         >Start address <input
           type="number"
@@ -250,14 +259,14 @@
 
     <div class="runbar">
       {#if pollRun.running}
-        <button type="button" onclick={() => void stopPolling()}>Stop</button>
+        <button type="button" onclick={() => void stopPolling()}><Icon name="stop" /> Stop</button>
         <span class="running" aria-live="polite">● Polling · cycle {st.cycles + 1}</span>
       {:else}
         <button
           type="button"
           class="primary"
           disabled={!valid || !connected || !!app.port.readOnlyBy}
-          onclick={start}>Start polling</button
+          onclick={start}><Icon name="play_arrow" /> Start polling</button
         >
         {#if !connected}<span class="muted"
             >Connect a port or open the Demo Modbus slave first.</span
@@ -375,6 +384,16 @@
     padding: 0.7rem 1rem;
   }
   .jobbar,
+  .fc {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .fc .lbl {
+    font-size: 0.85em;
+    color: var(--muted);
+  }
   .runbar {
     display: flex;
     gap: 0.6rem;

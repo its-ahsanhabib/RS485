@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '../../ui/Icon.svelte';
   import { getDb } from '../../store/db';
   import { updatePacket } from '../../store/repo';
   import { parseTags } from '../../store/packetFilter';
@@ -91,7 +92,9 @@
             ? 'Saved'
             : 'Changes save automatically'}
       </span>
-      <button type="button" class="primary" onclick={() => dialog?.close()}>Done</button>
+      <button type="button" class="primary" onclick={() => dialog?.close()}
+        ><Icon name="check_circle" /> Done</button
+      >
     </div>
   {/if}
 </dialog>
