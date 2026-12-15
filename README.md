@@ -5,8 +5,7 @@ register ranges, passively sniff and decode a bus, plot values live, answer as a
 keep everything in a JSON library. **No server, no install, no account**: it runs entirely in your
 browser and talks to the serial adapter through the Web Serial API.
 
-**Live app:** `https://<your-github-username>.github.io/rs485-toolkit/` (once deployed; see
-[Deploy](#deploy)). Works offline after the first visit.
+**Live app:** https://its-ahsanhabib.github.io/RS485/ (see [Deploy](#deploy) if it isn't live yet). Works offline after the first visit.
 
 |                                                                                            |                                                                                 |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
