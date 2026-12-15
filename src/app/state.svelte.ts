@@ -13,6 +13,7 @@ export const app = $state({
   bus: initial.bus as BusSettings,
   bannerDismissed: initial.bannerDismissed,
   theme: initial.theme as Theme,
+  collapsed: initial.collapsed as string[],
   port: {
     status: 'disconnected' as PortStatus,
     kind: null as 'serial' | 'mock' | null,
@@ -31,6 +32,7 @@ export function persistUi(): void {
     bus: $state.snapshot(app.bus),
     bannerDismissed: app.bannerDismissed,
     theme: app.theme,
+    collapsed: $state.snapshot(app.collapsed),
   });
 }
 
@@ -55,4 +57,15 @@ export function setTheme(theme: Theme): void {
 /** system → light → dark → system */
 export function cycleTheme(): void {
   setTheme(app.theme === 'system' ? 'light' : app.theme === 'light' ? 'dark' : 'system');
+}
+
+/** Is the card with this id collapsed? */
+export const isCollapsed = (id: string): boolean => app.collapsed.includes(id);
+
+export function setCollapsed(id: string, collapsed: boolean): void {
+  const has = app.collapsed.includes(id);
+  if (collapsed && !has) app.collapsed.push(id);
+  else if (!collapsed && has) app.collapsed = app.collapsed.filter((x) => x !== id);
+  else return;
+  persistUi();
 }

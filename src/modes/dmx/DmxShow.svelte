@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Collapsible from '../../ui/Collapsible.svelte';
   import Icon from '../../ui/Icon.svelte';
   import { DMX_CHANNELS } from '../../protocols/dmx';
   import {
@@ -45,8 +46,8 @@
   };
 </script>
 
-<div class="card">
-  <h3>Scenes</h3>
+<Collapsible id="dmx.scenes" title="Scenes">
+  {#snippet summary()}{show.scenes.length} saved{/snippet}
   <div class="row">
     <input
       type="text"
@@ -110,10 +111,10 @@
       {/each}
     </ul>
   {/if}
-</div>
+</Collapsible>
 
-<div class="card">
-  <h3>Chases</h3>
+<Collapsible id="dmx.chases" title="Chases">
+  {#snippet summary()}{show.chases.length} saved{/snippet}
   <p class="muted small">
     A chase fades through scenes in order. Each step fades in, then holds. It keeps going until you
     stop it, and sending must be on for the fixtures to follow.
@@ -207,10 +208,10 @@
       </div>
     </div>
   {/each}
-</div>
+</Collapsible>
 
-<div class="card">
-  <h3>Fixtures</h3>
+<Collapsible id="dmx.fixtures" title="Fixtures">
+  {#snippet summary()}{show.fixtures.length} patched{/snippet}
   <p class="muted small">
     Give channel ranges names: pick a fixture type, it takes the next free address, and its channels
     get named sliders.
@@ -270,21 +271,9 @@
       {/if}
     </div>
   {/each}
-</div>
+</Collapsible>
 
 <style>
-  .card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 0.6rem 0.9rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-  h3 {
-    margin: 0;
-  }
   .row {
     display: flex;
     gap: 0.6rem;

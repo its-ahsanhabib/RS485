@@ -6,6 +6,8 @@ export interface UiSettings {
   mode: ModeId;
   bannerDismissed: boolean;
   theme: Theme;
+  /** Ids of the cards the user collapsed. */
+  collapsed: string[];
 }
 
 /** `system` follows the operating system. */
@@ -83,6 +85,11 @@ export function loadUiSettings(storage: KeyValueStorage | null = defaultStorage(
     mode: MODES.includes(raw.mode as ModeId) ? (raw.mode as ModeId) : 'terminal',
     bannerDismissed: raw.bannerDismissed === true,
     theme: THEMES.includes(raw.theme as Theme) ? (raw.theme as Theme) : 'system',
+    collapsed: Array.isArray(raw.collapsed)
+      ? raw.collapsed
+          .filter((x): x is string => typeof x === 'string' && x.length <= 80)
+          .slice(0, 200)
+      : [],
   };
 }
 

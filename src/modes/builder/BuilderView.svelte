@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Collapsible from '../../ui/Collapsible.svelte';
   import { setShortcuts } from '../../app/shortcuts';
   import { app } from '../../app/state.svelte';
   import { request } from '../../app/exchange';
@@ -202,8 +203,8 @@
     <SchemaForm {schema} bind:raw={builder.raw} visible={coerced.visible} {errors} />
   </div>
 
-  <div class="card">
-    <h3>Request frame</h3>
+  <Collapsible id="builder.request" title="Request frame">
+    {#snippet summary()}{requestParsed?.summary ?? ''}{/snippet}
     {#if built.bytes && requestParsed}
       <HexView bytes={built.bytes} spans={requestParsed.spans} label="Request frame" />
       <p class="summary">
@@ -267,10 +268,12 @@
     {:else if locked}
       <p class="err">Transmit is disabled: {app.port.readOnlyBy} is active.</p>
     {/if}
-  </div>
+  </Collapsible>
 
-  <div class="card">
-    <h3>Library</h3>
+  <Collapsible id="builder.library" title="Library">
+    {#snippet summary()}{builder.editingId
+        ? 'Editing a saved packet'
+        : 'Save this frame as a packet'}{/snippet}
     <div class="save-row">
       <label>
         Name
@@ -298,10 +301,10 @@
       {/if}
     </div>
     {#if builder.editingId}<p class="muted hint">Editing a saved packet.</p>{/if}
-  </div>
+  </Collapsible>
 
-  <div class="card" aria-live="polite">
-    <h3>Response</h3>
+  <Collapsible id="builder.response" title="Response" live>
+    {#snippet summary()}{res ? STATUS_LABEL[res.status] : 'Nothing received yet'}{/snippet}
     {#if builder.busy}
       <p class="muted">Waiting for a response…</p>
     {:else if !res}
@@ -369,7 +372,7 @@
         </dl>
       {/if}
     {/if}
-  </div>
+  </Collapsible>
 </section>
 
 <style>
@@ -380,13 +383,8 @@
     gap: 0.8rem;
     max-width: 62rem;
   }
-  h2,
-  h3 {
+  h2 {
     margin: 0;
-  }
-  h3 {
-    font-size: 1em;
-    margin-bottom: 0.4rem;
   }
   .card {
     background: var(--panel);

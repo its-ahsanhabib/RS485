@@ -50,6 +50,9 @@ browser and talks to the serial adapter through the Web Serial API.
 - **Library**: IndexedDB storage with search, tags and folders; export/import as validated JSON
   (merge or replace); **share a packet or register map as a link** (compressed into the address; nothing
   is uploaded); custom protocol editor.
+- **Command palette** (`Ctrl/⌘ + K`): type to go to a page, connect or disconnect, open any demo port,
+  pick a Builder or Sniffer protocol, switch theme, or run the page's primary action. Cards with a
+  heading (Builder, DMX) collapse, and the layout is remembered.
 - **Polish**: light/dark/system theme, keyboard shortcuts (`?` lists them), responsive down to tablet
   width, a Help page (wiring, termination, adapters, troubleshooting), installable and offline-capable.
 

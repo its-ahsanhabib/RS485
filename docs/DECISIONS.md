@@ -523,3 +523,13 @@ Choices made where the spec was open, newest last.
   settings, the demo port chooser, and Builder fields with more than 20 options (BACnet object types and
   properties). The last became a type-ahead text field with suggestions and the resolved name underneath.
 - Toasts have a level icon; sidebar items have icons; the README screenshots were regenerated.
+
+- **Command palette** (`Ctrl/⌘ + K`, `CommandPalette.svelte`, `src/app/commands.ts`, `src/app/palette.ts`): the list is built
+  when the palette opens, so it offers only what works right now (no "Disconnect" while disconnected, no Sniffer protocol
+  while sniffing). Search is a small scorer (exact > prefix > word start > substring > keyword > letters in order; every
+  word of the query must match) and is tested. It works from text boxes too, because the shortcut needs a modifier. The
+  dialog is a combobox/listbox with `aria-activedescendant`.
+- **Collapsible cards** (`Collapsible.svelte`): a heading with an `aria-expanded` button, a one-line summary while closed
+  and optional header buttons. The collapsed ids are saved with the other small UI settings (`collapsed` in
+  `rs485kit.ui.v1`, loaded defensively: only short strings, at most 200). Used for the Builder's Request, Library and
+  Response cards and the DMX Scenes, Chases, Fixtures and Receive monitor cards.

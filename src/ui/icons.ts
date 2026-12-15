@@ -56,6 +56,9 @@ import i_schedule from '@material-symbols/svg-400/outlined/schedule.svg?raw';
 import i_scene from '@material-symbols/svg-400/outlined/scene.svg?raw';
 import i_zoom_in from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
 import i_zoom_out from '@material-symbols/svg-400/outlined/zoom_out.svg?raw';
+import i_unfold_less from '@material-symbols/svg-400/outlined/unfold_less.svg?raw';
+import i_unfold_more from '@material-symbols/svg-400/outlined/unfold_more.svg?raw';
+import i_keyboard_return from '@material-symbols/svg-400/outlined/keyboard_return.svg?raw';
 
 export const ICONS = {
   usb: i_usb,
@@ -113,6 +116,9 @@ export const ICONS = {
   scene: i_scene,
   zoom_in: i_zoom_in,
   zoom_out: i_zoom_out,
+  unfold_less: i_unfold_less,
+  unfold_more: i_unfold_more,
+  keyboard_return: i_keyboard_return,
 } as const;
 
 export type IconName = keyof typeof ICONS;

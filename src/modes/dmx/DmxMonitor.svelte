@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Collapsible from '../../ui/Collapsible.svelte';
   import Icon from '../../ui/Icon.svelte';
   import { app } from '../../app/state.svelte';
   import { DMX_CHANNELS } from '../../protocols/dmx';
@@ -48,11 +49,9 @@
   );
 </script>
 
-<div class="card monitor">
-  <div class="head">
-    <h3>Receive monitor</h3>
-    <span class="exp">Adapter-dependent</span>
-  </div>
+<Collapsible id="dmx.monitor" title="Receive monitor">
+  {#snippet actions()}<span class="exp">Adapter-dependent</span>{/snippet}
+  {#snippet summary()}{monitor.running ? 'listening' : 'stopped'}{/snippet}
   <p class="muted small">
     Listens to a DMX line and shows the last packet. Packets are cut at the BREAK that Web Serial
     reports; an adapter or driver that does not report it shows bytes but no packets.
@@ -135,26 +134,9 @@
       }}><Icon name="bookmark_add" /> Save as scene</button
     >
   </div>
-</div>
+</Collapsible>
 
 <style>
-  .card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 0.6rem 0.9rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-  .head {
-    display: flex;
-    gap: 0.8rem;
-    align-items: baseline;
-  }
-  h3 {
-    margin: 0;
-  }
   .exp {
     background: var(--warn-bg);
     color: var(--warn);

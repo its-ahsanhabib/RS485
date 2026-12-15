@@ -18,6 +18,7 @@ describe('UI settings', () => {
       mode: 'terminal',
       bannerDismissed: false,
       theme: 'system',
+      collapsed: [],
     });
     expect(loadUiSettings(null).mode).toBe('terminal');
   });
@@ -29,6 +30,7 @@ describe('UI settings', () => {
       mode: 'sniffer' as const,
       bannerDismissed: true,
       theme: 'dark' as const,
+      collapsed: ['builder.library', 'dmx.fixtures'],
     };
     saveUiSettings(settings, s);
     expect(loadUiSettings(s)).toEqual(settings);
@@ -41,5 +43,16 @@ describe('UI settings', () => {
     s.setItem('rs485kit.ui.v1', JSON.stringify({ mode: 'hacker', theme: 'neon' }));
     expect(loadUiSettings(s).mode).toBe('terminal');
     expect(loadUiSettings(s).theme).toBe('system');
+  });
+
+  it('keeps only sensible collapsed ids', () => {
+    const s = memStorage();
+    s.setItem(
+      'rs485kit.ui.v1',
+      JSON.stringify({ collapsed: ['a', 3, null, 'b', 'x'.repeat(100)] }),
+    );
+    expect(loadUiSettings(s).collapsed).toEqual(['a', 'b']);
+    s.setItem('rs485kit.ui.v1', JSON.stringify({ collapsed: 'nope' }));
+    expect(loadUiSettings(s).collapsed).toEqual([]);
   });
 });

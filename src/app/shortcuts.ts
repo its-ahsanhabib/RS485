@@ -10,18 +10,20 @@ export interface ShortcutActions {
   clear?: () => void;
 }
 
-export type ShortcutId = 'run' | 'pause' | 'clear' | 'help' | { mode: ModeId };
+export type ShortcutId = 'run' | 'pause' | 'clear' | 'help' | 'palette' | { mode: ModeId };
 
 type KeyLike = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>;
 
 /**
  * Which shortcut (if any) a key press is.
- * Ctrl/⌘+Enter run · Alt+P pause · Alt+C clear · Alt+1…9 switch mode · ? help.
+ * Ctrl/⌘+Enter run · Alt+P pause · Alt+C clear · Alt+1…9 switch mode · Ctrl/⌘+K command palette · ? help.
  * Letters are matched by physical key (`code`), so Option+P on a Mac (which types "π") still works.
  */
 export function matchShortcut(e: KeyLike): ShortcutId | null {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && !e.altKey && e.key === 'Enter') return 'run';
+  if (mod && !e.altKey && !e.shiftKey && (e.code === 'KeyK' || e.key.toLowerCase() === 'k'))
+    return 'palette';
   if (e.altKey && !mod) {
     if (e.code === 'KeyP') return 'pause';
     if (e.code === 'KeyC') return 'clear';
@@ -45,6 +47,9 @@ export function setShortcuts(actions: ShortcutActions): () => void {
   };
 }
 
+/** Does the current view have this action? (For the command palette.) */
+export const hasAction = (id: 'run' | 'pause' | 'clear'): boolean => !!current[id];
+
 /** Run an action of the current view. Returns whether the view had one. */
 export function runAction(id: 'run' | 'pause' | 'clear'): boolean {
   const fn = current[id];
@@ -62,5 +67,6 @@ export const SHORTCUT_LIST: ReadonlyArray<{ keys: string; does: string }> = [
     keys: 'Alt + 1 … 9',
     does: 'Go to Terminal, Builder, Poller, Sniffer, Plot, Simulator, DMX, Library, Help',
   },
+  { keys: 'Ctrl/⌘ + K', does: 'Command palette: go anywhere, connect, open a demo, switch theme' },
   { keys: '?', does: 'Show this list' },
 ];

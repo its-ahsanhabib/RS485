@@ -6,6 +6,7 @@
   import type { MockMode } from '../transport/mock';
   import PortSettings from './PortSettings.svelte';
   import Icon from './Icon.svelte';
+  import { paletteUi } from '../app/palette.svelte';
 
   let demoMode = $state<MockMode>('modbus');
 
@@ -72,6 +73,15 @@
 
   <PortSettings disabled={connected} />
   <span class="tools">
+    <button
+      type="button"
+      class="palette"
+      onclick={() => (paletteUi.open = true)}
+      title="Command palette (Ctrl/⌘ + K)"
+      aria-label="Open the command palette"
+    >
+      <Icon name="search" /> <kbd>Ctrl K</kbd>
+    </button>
     <button
       type="button"
       class="icon"
@@ -161,5 +171,19 @@
   }
   .bus-label {
     color: var(--muted);
+  }
+  .palette kbd {
+    font-family: var(--mono);
+    font-size: 0.75em;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0 0.3rem;
+  }
+  @media (max-width: 900px) {
+    .palette kbd {
+      display: none;
+    }
   }
 </style>

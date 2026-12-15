@@ -377,7 +377,7 @@ await builderShot('profibus', 'profibus', 'PROFIBUS DP', async (page) => {
   await sleep(300);
   await sleep(5000); // let the toast go
   await page.evaluate(() =>
-    document.querySelector('.monitor')?.scrollIntoView({ block: 'center' }),
+    document.querySelector('#card-dmx-monitor')?.scrollIntoView({ block: 'center' }),
   );
   await sleep(300);
   await shot(page, 'dmx-monitor');

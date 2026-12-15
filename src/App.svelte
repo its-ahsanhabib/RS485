@@ -13,6 +13,8 @@
   import HelpView from './modes/help/HelpView.svelte';
   import SimulatorView from './modes/simulator/SimulatorView.svelte';
   import ShortcutsDialog from './ui/ShortcutsDialog.svelte';
+  import CommandPalette from './ui/CommandPalette.svelte';
+  import { paletteUi } from './app/palette.svelte';
   import ShareDialog from './ui/ShareDialog.svelte';
   import ImportDialog from './modes/library/ImportDialog.svelte';
   import { cancelShare, checkShareHash, confirmShare, pendingShare } from './app/share.svelte';
@@ -37,11 +39,19 @@
 
   /** Global keyboard shortcuts (see src/app/shortcuts.ts). */
   function onKeydown(e: KeyboardEvent) {
-    if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (e.defaultPrevented) return;
+    const id = matchShortcut(e);
+    // Ctrl/⌘+K opens the palette from anywhere, also while typing; the palette closes itself
+    if (id === 'palette') {
+      if (document.querySelector('dialog[open]') && !paletteUi.open) return;
+      paletteUi.open = !paletteUi.open;
+      e.preventDefault();
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
     const typing =
       e.target instanceof HTMLElement &&
       (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
-    const id = matchShortcut(e);
     if (!id) return;
     if (id === 'help') {
       if (typing) return; // a question mark is text in a text box
@@ -100,6 +110,7 @@
 <Toasts />
 <ConfirmDialog />
 <ShortcutsDialog />
+<CommandPalette />
 <ShareDialog />
 <ImportDialog
   pending={pendingShare()}
