@@ -12,13 +12,17 @@ export interface BusSettings {
   interFrameMs: number | null;
 }
 
+/**
+ * Common rates, including 250000 (DMX512) and the PROFIBUS ones (93.75k, 187.5k, 500k, 1.5M, 3M, 6M,
+ * 12M). Whether a rate works depends on the adapter and its driver; opening the port reports it if not.
+ */
 export const BAUD_PRESETS: readonly number[] = [
-  300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 38400, 57600, 115200, 230400, 250000, 460800,
-  921600,
+  300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 38400, 45450, 57600, 93750, 115200, 187500,
+  230400, 250000, 460800, 500000, 921600, 1500000, 3000000, 6000000, 12000000,
 ];
 
 export const MIN_BAUD = 50;
-export const MAX_BAUD = 4_000_000;
+export const MAX_BAUD = 12_000_000;
 
 export const DEFAULT_BUS: Readonly<BusSettings> = Object.freeze({
   baudRate: 9600,

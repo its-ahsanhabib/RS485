@@ -19,6 +19,8 @@ export function buildReplayStore(
   const startMs = Date.parse(capture.startedAt);
   const base = Number.isFinite(startMs) ? startMs : 0;
   capture.frames.forEach((f, i) => {
+    // register values come from Modbus RTU responses; frames of other protocols have none to plot
+    if (f.protocol && f.protocol !== 'modbus-rtu') return;
     const bytes = parseHex(f.hex).bytes;
     const a = analyzer.analyze(i, bytes, hasValidCrc16Modbus(bytes));
     if (a.kind !== 'response' || a.slave === null) return;

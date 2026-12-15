@@ -2,8 +2,6 @@ import { app } from '../../app/state.svelte';
 import { lockReadOnly, onBusEvent } from '../../app/connection';
 import { getDb, getSetting, setSetting } from '../../store/db';
 import { appendCaptureFrames, deleteCaptures, loadCapture, saveCapture } from '../../store/repo';
-import { hasValidCrc16Modbus } from '../../crc/crc16modbus';
-import { modbusRtu } from '../../protocols/modbusRtu';
 import { DEFAULT_MIN_GAP_MS, DEFAULT_SLACK_MS, gapThresholdMs } from '../../framing/gapFramer';
 import { newId } from '../../util/id';
 import { parseHex } from '../../util/hex';
@@ -13,9 +11,15 @@ import { toast } from '../../ui/toasts.svelte';
 import { pollRun, stopPolling } from '../poller/poller.svelte';
 import { simUi, stopSimulator } from '../simulator/simulator.svelte';
 import { dmx, stopDmx } from '../dmx/dmx.svelte';
-import { FrameAnalyzer } from './analyzer';
 import { FrameStore, NO_FILTER } from './frameStore';
 import { SnifferPipeline, type SniffFrame } from './pipeline';
+import { analyzeCapture } from './replayCapture';
+import {
+  getSnifferProtocol,
+  modbusRtuSniffer,
+  snifferProtocolForCapture,
+  type SnifferProtocol,
+} from './snifferProtocols';
 import { CaptureRecorder, toCaptureFrame } from './recorder';
 
 export interface Counters {
@@ -48,6 +52,8 @@ const newCounters = (): Counters => ({
 export const sniff = $state({
   running: false,
   recording: true,
+  /** Which protocol the sniffer understands (a key of the sniffer protocol registry). */
+  protocolId: 'modbus-rtu',
   minGapMs: DEFAULT_MIN_GAP_MS,
   slackMs: DEFAULT_SLACK_MS,
   /** Bumped (≤ 30 fps) whenever the table should redraw. */
@@ -61,7 +67,7 @@ export const sniff = $state({
   /** The capture written by the last session. */
   lastCapture: null as { id: string; name: string; frames: number } | null,
   /** A saved capture shown in the table instead of live traffic. */
-  viewing: null as { id: string; name: string; truncated: boolean } | null,
+  viewing: null as { id: string; name: string; truncated: boolean; protocolId: string } | null,
   loading: false,
 });
 
@@ -88,6 +94,12 @@ const refresh = throttled(() => {
   sniff.counters = { ...c };
   sniff.version++;
 }, 33);
+
+/** The protocol in effect: the one a viewed capture was recorded with, otherwise the selected one. */
+export function activeProtocol(): SnifferProtocol {
+  const id = sniff.viewing?.protocolId ?? sniff.protocolId;
+  return getSnifferProtocol(id) ?? modbusRtuSniffer;
+}
 
 /** The silence (ms) that currently separates frames, for display. */
 export const currentGapMs = (): number => gapThresholdMs(app.bus, sniff.minGapMs, sniff.slackMs);
@@ -182,7 +194,9 @@ export async function startSniffing(): Promise<string | null> {
   }
   recorder = rec;
 
+  const protocol = getSnifferProtocol(sniff.protocolId) ?? modbusRtuSniffer;
   pipeline = new SnifferPipeline({
+    protocol,
     bus,
     minGapMs: sniff.minGapMs,
     slackMs: sniff.slackMs,
@@ -190,7 +204,7 @@ export async function startSniffing(): Promise<string | null> {
     onFrame: (f, decoded) => {
       store.add(f);
       count(f);
-      recorder?.add(toCaptureFrame(f, decoded));
+      recorder?.add(toCaptureFrame(f, decoded, protocol.captureProtocolId));
       sniffFrames.emit({ frame: f, fields: decoded, tAbs: sniffT0 + f.t });
       sniff.recordedFrames = recorder?.count ?? 0;
       refresh.trigger();
@@ -264,35 +278,15 @@ export async function viewCapture(id: string): Promise<void> {
     store.setFilter($state.snapshot(sniff.filter));
     c = newCounters();
     // Only frames that are still in view are numbered from 0; pairing refers to numbers in the view.
-    const analyzer = new FrameAnalyzer();
-    let prevT: number | null = null;
-    for (let i = 0; i < frames.length; i++) {
-      const cf = frames[i]!;
-      const bytes = parseHex(cf.hex).bytes;
-      const crcOk = hasValidCrc16Modbus(bytes);
-      const a = analyzer.analyze(i, bytes, crcOk);
-      const f: SniffFrame = {
-        n: i,
-        t: cf.t,
-        dt: prevT === null ? null : cf.t - prevT,
-        hex: cf.hex,
-        len: bytes.length,
-        crcOk,
-        kind: a.kind,
-        slave: a.slave,
-        fc: a.fc,
-        summary: a.summary,
-        pairN: a.pairN,
-        orphan: a.orphan,
-        split: false,
-        joined: false,
-      };
-      prevT = cf.t;
-      store.add(f);
-      count(f);
+    const protocol = snifferProtocolForCapture(frames[0]?.protocol) ?? modbusRtuSniffer;
+    const analyzed = analyzeCapture(frames, protocol);
+    for (let i = 0; i < analyzed.length; i++) {
+      const { frame } = analyzed[i]!;
+      store.add(frame);
+      count(frame);
       if (i % 5000 === 4999) await new Promise((r) => setTimeout(r)); // keep the page responsive
     }
-    sniff.viewing = { id, name: cap.name, truncated: offset > 0 };
+    sniff.viewing = { id, name: cap.name, truncated: offset > 0, protocolId: protocol.id };
     sniff.selectedN = null;
     sniff.counters = { ...c };
     sniff.version++;
@@ -327,18 +321,10 @@ $effect.root(() => {
 export function inspectFrame(f: SniffFrame) {
   const bytes = parseHex(f.hex).bytes;
   const reqFrame = f.pairN !== null ? store.getBySeq(f.pairN) : undefined;
-  const reqParsed = reqFrame
-    ? modbusRtu.parse(parseHex(reqFrame.hex).bytes, { direction: 'request' })
-    : null;
-  const parsed =
-    f.kind === 'unknown'
-      ? bytes.length >= 4
-        ? modbusRtu.parse(bytes, { direction: 'unknown' })
-        : null
-      : modbusRtu.parse(bytes, {
-          direction: f.kind === 'request' ? 'request' : 'response',
-          request: reqParsed,
-        });
+  const reqBytes = reqFrame ? parseHex(reqFrame.hex).bytes : null;
+  const proto = activeProtocol();
+  const parsed = proto.inspect?.(bytes, f.kind, reqBytes) ?? null;
+  const reqParsed = reqBytes ? (proto.inspect?.(reqBytes, 'request', null) ?? null) : null;
   return { bytes, parsed, reqFrame, reqParsed };
 }
 
@@ -350,14 +336,18 @@ export async function startSnifferPersistence(): Promise<void> {
   if (started) return;
   started = true;
   try {
-    const s = await getSetting<{ minGapMs?: number; slackMs?: number; recording?: boolean }>(
-      getDb(),
-      KEY,
-    );
+    const s = await getSetting<{
+      minGapMs?: number;
+      slackMs?: number;
+      recording?: boolean;
+      protocolId?: string;
+    }>(getDb(), KEY);
     if (s) {
       if (Number.isFinite(s.minGapMs) && s.minGapMs! >= 0) sniff.minGapMs = s.minGapMs!;
       if (Number.isFinite(s.slackMs) && s.slackMs! >= 0) sniff.slackMs = s.slackMs!;
       if (typeof s.recording === 'boolean') sniff.recording = s.recording;
+      if (typeof s.protocolId === 'string' && getSnifferProtocol(s.protocolId))
+        sniff.protocolId = s.protocolId;
     }
   } catch {
     /* storage unavailable */
@@ -365,7 +355,12 @@ export async function startSnifferPersistence(): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   $effect.root(() => {
     $effect(() => {
-      const v = { minGapMs: sniff.minGapMs, slackMs: sniff.slackMs, recording: sniff.recording };
+      const v = {
+        minGapMs: sniff.minGapMs,
+        slackMs: sniff.slackMs,
+        recording: sniff.recording,
+        protocolId: sniff.protocolId,
+      };
       clearTimeout(timer);
       timer = setTimeout(() => setSetting(getDb(), KEY, v).catch(() => {}), 500);
     });

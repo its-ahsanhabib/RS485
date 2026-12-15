@@ -44,3 +44,30 @@ describe('character timing', () => {
     expect(busLabel({ ...DEFAULT_BUS, baudRate: 19200, parity: 'even' })).toBe('19200 8E1');
   });
 });
+
+import { BAUD_PRESETS, MAX_BAUD } from '../src/transport/types';
+
+describe('baud range (PROFIBUS rates)', () => {
+  it('accepts up to 12 Mbaud and rejects beyond', () => {
+    expect(MAX_BAUD).toBe(12_000_000);
+    expect(normalizeBusSettings({ baudRate: 12_000_000 }).baudRate).toBe(12_000_000);
+    expect(normalizeBusSettings({ baudRate: 1_500_000 }).baudRate).toBe(1_500_000);
+    expect(normalizeBusSettings({ baudRate: 12_000_001 }).baudRate).toBe(DEFAULT_BUS.baudRate);
+  });
+
+  it('has presets for DMX512 and every PROFIBUS rate, sorted, all inside the range', () => {
+    for (const r of [250000, 45450, 93750, 187500, 500000, 1500000, 3000000, 6000000, 12000000]) {
+      expect(BAUD_PRESETS).toContain(r);
+    }
+    expect([...BAUD_PRESETS]).toEqual([...BAUD_PRESETS].sort((a, b) => a - b));
+    expect(BAUD_PRESETS.every((b) => b >= 50 && b <= MAX_BAUD)).toBe(true);
+    expect(new Set(BAUD_PRESETS).size).toBe(BAUD_PRESETS.length);
+  });
+
+  it('character time at 1.5 Mbaud 8E1 (PROFIBUS, 11 bits) is 7.33 µs', () => {
+    expect(charTimeMs({ ...DEFAULT_BUS, baudRate: 1_500_000, parity: 'even' }) * 1000).toBeCloseTo(
+      7.333,
+      3,
+    );
+  });
+});

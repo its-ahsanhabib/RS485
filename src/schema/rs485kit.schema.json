@@ -67,7 +67,7 @@
         "baudRate": {
           "type": "integer",
           "minimum": 50,
-          "maximum": 4000000
+          "maximum": 12000000
         },
         "dataBits": {
           "enum": [7, 8]

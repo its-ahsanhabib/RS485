@@ -376,3 +376,26 @@ Choices made where the spec was open, newest last.
 - **Found by tests, fixed:** a generator test depended on the wall clock (a ramp wraps with time) and was
   flaky about one run in five; it now pins the clock. Checked eight times in a row.
 - **Bundle:** ~222 KB gzipped (the main chunk includes every page).
+
+## Phase 9: shared groundwork
+
+- **Sniffer = frame finder + analyzer, chosen per protocol.** `FrameFinder` (`src/framing/frameFinder.ts`)
+  turns chunks into `FoundFrame`s; `SnifferAnalyzer` classifies them (request/response, pairing). A
+  `SnifferProtocol` (`snifferProtocols.ts`) bundles a finder factory, an analyzer factory, an integrity
+  check for replaying captures, optional inspector decoding and column labels. Built in: Modbus RTU (the
+  former pipeline, moved behind the interface) and Raw frames (by silence, no decoding).
+- **Finders:** `GapFinder` (silence), `ModbusRtuFinder` (silence plus CRC splitting and fragment re-joining)
+  and the generic `LengthFinder` for self-delimiting protocols: the protocol supplies a `probe(buf)` that
+  says need-more / garbage / frame(length, crcOk). Junk and half-received frames are reported as one
+  `crcOk:false` frame rather than dropped, so nothing disappears from the capture.
+- **Non-regression:** the 57 pre-existing sniffer tests pass unchanged on the new pipeline.
+- **Captures record which protocol wrote them** (`protocol` on each frame, absent = Modbus RTU), so a saved
+  capture is replayed with the right analyzer (`analyzeCapture`). The plot replay skips non-Modbus frames.
+- **New checksums:** CRC-16/DNP (check 0xEA82, residue 0x66C5, verified against published catalogue values),
+  BACnet header CRC-8 and data CRC-16 (Annex G), PROFIBUS FCS (sum8). The BACnet standard text could not be
+  retrieved here: those two are implemented from the algorithm, cross-checked against independent
+  bit-by-bit references and a published header vector, and CRC-16/IBM-SDLC's known check value. A real
+  MS/TP capture (Phase 11) is the final confirmation.
+- **Baud limit 4 → 12 Mbaud**, with presets for PROFIBUS/DMX rates (45450, 93750, 187500, 500000, 1.5M … 12M).
+  Whether a USB adapter reaches these is a hardware question.
+- **Tests:** 561 (was 534): CRC vectors, baud range, finders, a stub protocol sniffed end to end.

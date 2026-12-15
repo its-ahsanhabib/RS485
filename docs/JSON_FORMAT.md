@@ -29,7 +29,7 @@ only selected packets). Unknown fields are rejected, so typos are caught instead
 
 ## `bus`
 
-`baudRate` (integer 50–4,000,000), `dataBits` (7 or 8), `parity` (`none` / `even` / `odd`),
+`baudRate` (integer 50–12,000,000), `dataBits` (7 or 8), `parity` (`none` / `even` / `odd`),
 `stopBits` (1 or 2), `interFrameMs` (number ≥ 0 or `null` = derive from baud rate; optional).
 
 ## `packets[]`

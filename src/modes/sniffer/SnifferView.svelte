@@ -6,10 +6,11 @@
   import { liveQueryState } from '../../store/live.svelte';
   import { busLabel } from '../../transport/types';
   import { exportCaptureCsv, exportToFile } from '../../app/libraryActions';
-  import { functionName } from '../../protocols/modbusRtu';
+  import { listSnifferProtocols } from './snifferProtocols';
   import VirtualList from '../../ui/VirtualList.svelte';
   import FrameInspector from './FrameInspector.svelte';
   import {
+    activeProtocol,
     backToLive,
     clearTable,
     currentGapMs,
@@ -72,7 +73,10 @@
   const hex2 = (n: number | null) =>
     n === null ? '–' : n.toString(16).toUpperCase().padStart(2, '0');
   const fcTitle = (fc: number | null) =>
-    fc === null ? '' : functionName(fc) + (fc & 0x80 ? ' (exception)' : '');
+    fc === null ? '' : fnLabel(fc) + (fc & 0x80 && proto.id === 'modbus-rtu' ? ' (exception)' : '');
+  const proto = $derived(activeProtocol());
+  const fnLabel = (fc: number) => proto.functionLabel?.(fc) ?? '';
+  const protocols = listSnifferProtocols();
   const num = (e: Event) => Number((e.currentTarget as HTMLInputElement).value);
 
   // Keyboard shortcuts for this page (Ctrl+Enter, Alt+P, Alt+C); removed when the page closes.
@@ -143,32 +147,46 @@
     <label class="check" title="Store every frame in the browser, in batches">
       <input type="checkbox" bind:checked={sniff.recording} disabled={sniff.running} /> Record to a capture
     </label>
+    <label
+      title="How to find frames, and how to read them. Fixed while sniffing or viewing a capture."
+    >
+      Protocol
+      <select
+        bind:value={sniff.protocolId}
+        disabled={sniff.running || sniff.loading || !!sniff.viewing}
+      >
+        {#each protocols as p (p.id)}<option value={p.id} title={p.description}>{p.label}</option
+          >{/each}
+      </select>
+    </label>
     <span class="spacer"></span>
-    <label>
-      Min gap
-      <input
-        class="ms"
-        type="number"
-        min="0"
-        step="0.5"
-        value={sniff.minGapMs}
-        onchange={(e) => setGap(num(e), sniff.slackMs)}
-      /> ms
-    </label>
-    <label>
-      Slack
-      <input
-        class="ms"
-        type="number"
-        min="0"
-        step="0.5"
-        value={sniff.slackMs}
-        onchange={(e) => setGap(sniff.minGapMs, num(e))}
-      /> ms
-    </label>
-    <span class="muted" title="Silence that separates two frames at the current serial settings">
-      frame gap {gap.toFixed(2)} ms
-    </span>
+    {#if proto.usesGap}
+      <label>
+        Min gap
+        <input
+          class="ms"
+          type="number"
+          min="0"
+          step="0.5"
+          value={sniff.minGapMs}
+          onchange={(e) => setGap(num(e), sniff.slackMs)}
+        /> ms
+      </label>
+      <label>
+        Slack
+        <input
+          class="ms"
+          type="number"
+          min="0"
+          step="0.5"
+          value={sniff.slackMs}
+          onchange={(e) => setGap(sniff.minGapMs, num(e))}
+        /> ms
+      </label>
+      <span class="muted" title="Silence that separates two frames at the current serial settings">
+        frame gap {gap.toFixed(2)} ms
+      </span>
+    {/if}
   </div>
 
   {#if sniff.running && sniff.recording}
@@ -262,7 +280,7 @@
 
   <div class="filters">
     <label>
-      Slave
+      {proto.columns.address}
       <select
         value={sniff.filter.slave ?? ''}
         onchange={(e) =>
@@ -274,14 +292,14 @@
       </select>
     </label>
     <label>
-      Function
+      {proto.columns.function}
       <select
         value={sniff.filter.fc ?? ''}
         onchange={(e) =>
           (sniff.filter.fc = e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
       >
         <option value="">All</option>
-        {#each fcs as f (f)}<option value={f}>{hex2(f)} {functionName(f)}</option>{/each}
+        {#each fcs as f (f)}<option value={f}>{hex2(f)} {fnLabel(f)}</option>{/each}
       </select>
     </label>
     <label>
@@ -309,9 +327,10 @@
   <div class="card tablecard">
     <div class="thead" role="row">
       <span class="r">#</span><span class="r">Time (s)</span><span class="r">Δt (ms)</span><span
-        class="r">Slave</span
-      ><span>FC</span><span>Kind</span><span class="r">Len</span><span>CRC</span><span>Summary</span
-      >
+        class="r">{proto.columns.address}</span
+      ><span>{proto.columns.function}</span><span>Kind</span><span class="r">Len</span><span
+        >CRC</span
+      ><span>Summary</span>
     </div>
     <div class="tbody mono">
       <VirtualList

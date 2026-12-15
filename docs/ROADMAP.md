@@ -13,7 +13,7 @@ Each phase ends with passing tests, a browser check, updated docs and a commit, 
 | **PROFIBUS DP**   | Decode, sniff (up to roughly 500 kbaud), build telegrams                                  | A compliant master: microsecond slot times and token timing exceed browser and USB-adapter timing. Rates of 1.5 Mbaud and above depend on the adapter. |
 | **DMX512**        | Better BREAK handling, scenes and chases, a receive monitor                               | RDM (needs microsecond bidirectional timing)                                                                                                           |
 
-## Phase 9: shared groundwork
+## Phase 9: shared groundwork (done)
 
 - **Pluggable sniffer pipeline.** The gap framer plus Modbus analyzer becomes a _frame finder_ (by
   silence, by length, or by delimiter) plus an _analyzer_ (request/response classification and

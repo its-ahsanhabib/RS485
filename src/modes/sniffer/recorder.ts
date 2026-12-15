@@ -9,13 +9,15 @@ export const BATCH_INTERVAL_MS = 1000;
 export function toCaptureFrame(
   f: SniffFrame,
   decoded: Record<string, unknown> | null,
+  /** The `protocol` written on the frame (the sniffer protocol's `captureProtocolId`). */
+  protocol = 'modbus-rtu',
 ): CaptureFrame {
   return {
     t: Math.round(f.t * 1000) / 1000,
     dir: 'bus',
     hex: f.hex,
     crcOk: f.crcOk,
-    protocol: 'modbus-rtu',
+    protocol,
     kind: f.kind,
     ...(f.pairN !== null ? { pairId: `f-${f.pairN}` } : {}),
     ...(decoded ? { decoded } : {}),

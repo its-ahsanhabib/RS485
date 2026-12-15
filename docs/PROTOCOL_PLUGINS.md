@@ -152,3 +152,17 @@ define two protocols. Validation reports overlapping fields, fields outside a fi
 sizes, defaults and options outside their range, bad hex and clashes with built-in ids, with plain
 messages (the same ones appear when importing a file). The editor's _Try it_ panel builds a sample frame
 and decodes pasted bytes with the field values and byte spans.
+
+## Sniffer protocols
+
+Separate from `ProtocolPlugin`: a `SnifferProtocol` (`src/modes/sniffer/snifferProtocols.ts`) says how to
+find frames in a passive byte stream and how to read them. Register one with `registerSnifferProtocol`;
+it appears in the Sniffer's Protocol picker.
+
+- `createFinder(config)`: a `GapFinder` (by silence) or a `LengthFinder` with your `probe(buf)`.
+- `createAnalyzer()`: `analyze(n, bytes, crcOk)` returns kind, address, function, summary and pairing.
+- `checkIntegrity(bytes)`: recheck a stored frame's checksum when a capture is replayed.
+- `captureProtocolId`: written on recorded frames so the capture reopens with this protocol.
+- Optional `inspect` (inspector decode) and `functionLabel`.
+
+`tests/snifferProtocols.test.ts` has a complete stub protocol to copy from.

@@ -21,3 +21,12 @@ export function crc8(data: Uint8Array, init = 0x00, poly = 0x07): number {
   }
   return crc;
 }
+
+/**
+ * PROFIBUS frame check sequence: the arithmetic sum (without carry) of the telegram bytes from the
+ * destination address to the end of the data unit, i.e. everything between the start delimiter and
+ * the FCS. Identical to `sum8`; named for what it protects.
+ */
+export function profibusFcs(data: Uint8Array): number {
+  return sum8(data);
+}
