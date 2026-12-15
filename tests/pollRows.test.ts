@@ -146,3 +146,12 @@ describe('collectSamples (values for the plot)', () => {
     expect(collectSamples(rj, new PollStore(0, 6), [], 0)).toEqual([]);
   });
 });
+
+describe('collectSamples: no floating-point noise', () => {
+  it('scaled values are clean numbers', () => {
+    const rj2 = resolveJob({ ...defaultJob(), id: 'j', start: 0, count: 1 });
+    const s = new PollStore(0, 1);
+    s.apply(0, [1198], 5);
+    expect(collectSamples(rj2, s, [E({ scale: 0.1, plot: true })], 0)[0]!.value).toBe(119.8);
+  });
+});

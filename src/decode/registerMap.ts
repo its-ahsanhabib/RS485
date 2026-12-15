@@ -49,6 +49,10 @@ export interface DecodedEntry {
   value: number | null;
 }
 
+/** Drop floating-point noise (0.1 × 1198 = 119.80000000000001) for values that are stored or exported. */
+export const cleanNumber = (v: number): number =>
+  Number.isFinite(v) ? Number(v.toPrecision(12)) : v;
+
 const trimNoise = (v: number, digits: number) => String(Number(v.toPrecision(digits)));
 
 /**

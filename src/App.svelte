@@ -14,6 +14,7 @@
   import { startBuilderPersistence } from './modes/builder/persist.svelte';
   import { startPollerPersistence } from './modes/poller/poller.svelte';
   import { startSnifferPersistence } from './modes/sniffer/sniffer.svelte';
+  import { attachPlotSources, startPlotPersistence } from './modes/plot/plot.svelte';
   import Toasts from './ui/Toasts.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import { startActivityTracking } from './app/requestQueue';
@@ -22,9 +23,15 @@
   // Record bus traffic from the start, even while another mode is on screen.
   attachTerminalLog();
   startActivityTracking();
+  attachPlotSources();
   watchSerialDevices();
   void initStore().then(() =>
-    Promise.all([startBuilderPersistence(), startPollerPersistence(), startSnifferPersistence()]),
+    Promise.all([
+      startBuilderPersistence(),
+      startPollerPersistence(),
+      startSnifferPersistence(),
+      startPlotPersistence(),
+    ]),
   );
 
   const views = {

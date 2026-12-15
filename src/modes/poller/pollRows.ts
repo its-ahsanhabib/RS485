@@ -1,4 +1,5 @@
 import {
+  cleanNumber,
   decodeEntry,
   entryWords,
   layoutRows,
@@ -124,7 +125,7 @@ export function collectSamples(
       key: `${e.slave}:${e.table}:${e.reg}`,
       name: e.name,
       unit: e.unit,
-      value: d.value,
+      value: cleanNumber(d.value),
     });
   }
   return out;

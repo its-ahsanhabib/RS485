@@ -7,6 +7,7 @@ import { modbusRtu } from '../../protocols/modbusRtu';
 import { DEFAULT_MIN_GAP_MS, DEFAULT_SLACK_MS, gapThresholdMs } from '../../framing/gapFramer';
 import { newId } from '../../util/id';
 import { parseHex } from '../../util/hex';
+import { Emitter } from '../../util/emitter';
 import { throttled } from '../../util/throttle';
 import { toast } from '../../ui/toasts.svelte';
 import { pollRun, stopPolling } from '../poller/poller.svelte';
@@ -61,6 +62,14 @@ export const sniff = $state({
   viewing: null as { id: string; name: string; truncated: boolean } | null,
   loading: false,
 });
+
+/** Every frame as it is produced (for the plot mode). `tAbs` is in the `performance.now()` domain. */
+export const sniffFrames = new Emitter<{
+  frame: SniffFrame;
+  fields: Record<string, unknown> | null;
+  tAbs: number;
+}>();
+let sniffT0 = 0;
 
 let store = new FrameStore();
 export const getStore = (): FrameStore => store;
@@ -125,6 +134,7 @@ export async function startSniffing(): Promise<string | null> {
   resetView();
 
   const t0 = performance.now();
+  sniffT0 = t0;
   const bus = { ...app.bus };
   let rec: CaptureRecorder | null = null;
   if (sniff.recording) {
@@ -168,6 +178,7 @@ export async function startSniffing(): Promise<string | null> {
       store.add(f);
       count(f);
       recorder?.add(toCaptureFrame(f, decoded));
+      sniffFrames.emit({ frame: f, fields: decoded, tAbs: sniffT0 + f.t });
       sniff.recordedFrames = recorder?.count ?? 0;
       refresh.trigger();
     },

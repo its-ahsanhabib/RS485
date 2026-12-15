@@ -233,3 +233,55 @@ Choices made where the spec was open, newest last.
 - **Measuring "did it transmit?"** must be done at the wire: counting TX lines in the (virtualised)
   terminal log is unreliable. The browser test imports the app's own connection module from the dev
   server and reads the mock port's write counter.
+
+## Phase 6
+
+- **Data layer first, chart second.** `SeriesStore` (src/modes/plot/seriesStore.ts) holds one shared
+  X column (Unix seconds) and one `Float64Array` per series, twice the capacity, used as a sliding
+  window: when the end is reached the live part is copied back, so appends are O(1) amortised and a
+  time window is a contiguous slice. Series without gaps are handed to uPlot as zero-copy views;
+  only a series that has had a missing value is copied with `null` for gaps. Capacity is 100,000 rows
+  (~2.8 h at 10 Hz); older rows are dropped and the page says so.
+- **Rows, not per-series timestamps.** uPlot needs one X for all series, so each poll cycle (or each
+  sniffed response) is one row; a series absent from a row is a gap. X is forced strictly increasing.
+- **One Y axis per chart, never two.** Following the data-viz rules (no dual axes), series with
+  different units go in separate stacked panels that share the time axis and crosshair; a chart is
+  rebuilt only when its set of series changes.
+- **Colour is a property of the series, not its rank.** Eight slots from the validated categorical
+  palette (light and dark steps, checked with the validator against this app's own surfaces: all
+  gates pass; four light-mode slots are below 3:1 contrast, which the rules answer with visible
+  labels and a table view — both present). A series keeps its slot for the session. A 9th series is
+  never given a generated hue: it is not plotted and the page names it. Text (legend, labels, ticks)
+  always uses text colours; the colour lives in the line key and the line.
+- **Labelling.** A legend always (toggle by clicking; hidden series are struck through and the line
+  is removed); with ≤ 4 lines per panel the series names are also written at the right edge, nudged
+  apart so they never overlap. The legend values show the newest value, or the values at the cursor
+  while hovering (one readout for every series). A data table (newest 20 rows) and CSV give a way to
+  read the numbers without hovering.
+- **Redraw policy.** The chart runs its own `requestAnimationFrame` loop and redraws at most every
+  33 ms (100 ms when more than 20,000 rows are in play), only when data or the visible range changed.
+  Data is not pushed per sample: arrivals only append to the store (cheap). Live mode slides the window
+  with the clock, so the line scrolls smoothly between samples.
+- **Pause freezes the view, not the capture:** it pins the current X range; data keeps being collected
+  and "Resume" (or Reset view) follows again. Zoom and pan work on the whole stored history (drag to
+  zoom, wheel to zoom, Shift+wheel / ◀ ▶ / arrow keys to pan, double-click or 0 to reset).
+- **Fixed Y** applies to every panel (a min/max pair); auto fits the data visible in the current X range.
+- **Sources.** (a) the poller emits samples per cycle for entries marked _Plot_; (b) while sniffing,
+  each paired response is decoded through the chosen register map (the response must have inherited
+  its start address); (c) replay: a saved capture's raw frames are run through the same analyzer and
+  decoded with the chosen map, with no port. Live and replay produce the same series, colour slots and
+  values; their absolute times can differ by < 1 ms because the capture file stores its start time with
+  millisecond precision (tested, and checked in the browser on a real recording).
+- **Numbers are cleaned** to 12 significant digits where they are stored or exported (0.1 × 1198 is
+  119.8, not 119.80000000000001); found by the CSV check in the browser test.
+- **Exports.** CSV: the visible X range and shown series (`time`, `t_s`, then one column per series;
+  an empty cell for a gap). PNG: the panels' canvases stacked under a legend line on the surface colour.
+- **Performance (measured in headless Chrome, 8 series, 10 minutes of history, then 12 s live at 10 Hz):**
+  720 frames, average 16.7 ms (60 fps), 95th percentile 20.8 ms, worst 29.4 ms, **no** frame over 50 ms
+  and no long task. The store benchmark in the unit tests asserts < 0.2 ms per batch and a worst
+  append+window of < 25 ms.
+- **Bundle:** the main chunk is ~188 KB gzipped now (uPlot added ~20 KB). Plot, Dexie and Ajv could be
+  lazy-loaded if size matters.
+- **A uPlot detail worth knowing:** it leaves the shared canvas text alignment centred after drawing
+  axes, so custom drawing must set `textAlign` explicitly (the direct labels were drawn over the lines
+  until I did).

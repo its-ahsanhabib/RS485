@@ -85,10 +85,13 @@ response's include the `startAddress` and `table` inherited from its request.
 ## CSV
 
 A capture can be exported as CSV (`t_ms,time,dir,hex,crc_ok,protocol,kind,pair_id,decoded`;
-`decoded` is JSON). Plot series CSV arrives with the plot mode.
+`decoded` is JSON).
 
 ## Versioning
 
 Breaking changes bump the number (`rs485kit/2`) and add a migration to `MIGRATIONS` in
 `src/store/exportImport.ts` (`MIGRATIONS[n]` converts version n to n+1). Files from a newer version
 are refused with a message to update the app. Adding an optional field is not breaking.
+
+Plot series are exported as CSV from the Plot page: `time` (ISO 8601 UTC), `t_s`
+(seconds since the first exported row), then one column per visible series named `name (unit)`.

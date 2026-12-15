@@ -4,7 +4,7 @@ A client-side web app for testing RS485 devices and protocols (Modbus RTU first)
 [Web Serial API](https://developer.mozilla.org/docs/Web/API/Web_Serial_API). No backend: your data
 stays in the browser (IndexedDB) and moves between machines only through JSON export/import.
 
-> Status: early development (phase 5: passive sniffer). See `prompt.md` for the roadmap.
+> Status: early development (phase 6: plotting). See `prompt.md` for the roadmap.
 
 ## What works today
 
@@ -26,6 +26,10 @@ stays in the browser (IndexedDB) and moves between machines only through JSON ex
   re-joins fragments using the CRC, classifies requests/responses and pairs them, shows a filterable
   frame table with a byte-level inspector, records captures in batches (export JSON/CSV) and replays
   saved captures offline.
+- Plot (uPlot): live charts of poller registers marked "Plot" and of values pulled from sniffed
+  responses through a register map; one panel per unit on a shared time axis, legend toggles,
+  10 s / 1 min / 10 min / all windows, auto or fixed Y, pause, zoom and pan, cursor readout, CSV and
+  PNG export, and offline replay of saved captures. Handles 8 series at 10 Hz for 10 minutes at 60 fps.
 - **Demo port** (no hardware): loopback, a scripted Modbus RTU slave, or a live-looking bus conversation for the Sniffer.
 
 ## Browser support
