@@ -1,5 +1,6 @@
 import { Emitter } from '../util/emitter';
 import { ModbusSlaveSim } from './modbusSlaveSim';
+import { ProfibusSlave } from './profibusSlave';
 import { BacnetNode } from './bacnetNode';
 import { Dnp3Outstation } from './dnp3Outstation';
 import { BusTraffic, DemoMaster, type BusTrafficOptions } from './busTraffic';
@@ -14,7 +15,7 @@ import type { RxChunk, Transport, TransportCloseInfo } from './transport';
 import type { BusSettings } from './types';
 
 export type MockMode =
-  'loopback' | 'modbus' | 'modbus-ascii' | 'bus' | 'master' | 'dnp3' | 'bacnet';
+  'loopback' | 'modbus' | 'modbus-ascii' | 'bus' | 'master' | 'dnp3' | 'bacnet' | 'profibus';
 
 export interface MockOptions {
   mode?: MockMode;
@@ -35,6 +36,7 @@ export interface MockOptions {
  * - `modbus-ascii`: the same slave, speaking Modbus ASCII (`:` … LRC CR LF).
  * - `dnp3`: a DNP3 outstation (address 10) answers polls.
  * - `bacnet`: an experimental MS/TP node (MAC 5, device 1001) answers polls and ReadProperty.
+ * - `profibus`: a PROFIBUS DP slave (address 3) that walks diagnosis, parameters, configuration and data exchange.
  * - `master`: a pretend master polls whoever listens (to try the Simulator); what we write is recorded.
  * - `bus`: a master and two slaves talk to each other on their own (for trying the Sniffer).
  */
@@ -62,6 +64,7 @@ export class MockTransport implements Transport {
   private asciiFramer: DelimiterFramer | null = null;
   private readonly outstation = new Dnp3Outstation();
   private readonly bacnet = new BacnetNode();
+  private readonly profibus = new ProfibusSlave();
 
   constructor(opts: MockOptions = {}) {
     this.mode = opts.mode ?? 'loopback';
@@ -83,9 +86,11 @@ export class MockTransport implements Transport {
             ? 'Demo (DNP3 outstation)'
             : this.mode === 'bacnet'
               ? 'Demo (BACnet MS/TP node)'
-              : this.mode === 'master'
-                ? 'Demo (master polling you)'
-                : 'Demo (bus traffic)';
+              : this.mode === 'profibus'
+                ? 'Demo (PROFIBUS DP slave)'
+                : this.mode === 'master'
+                  ? 'Demo (master polling you)'
+                  : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -135,6 +140,11 @@ export class MockTransport implements Transport {
         },
       });
       this.asciiFramer.push(copy);
+      return;
+    }
+    if (this.mode === 'profibus') {
+      const answer = this.profibus.handle(copy);
+      if (answer) this.inject(answer);
       return;
     }
     if (this.mode === 'bacnet') {

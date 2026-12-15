@@ -45,7 +45,7 @@ Each phase ends with passing tests, a browser check, updated docs and a commit, 
   polled. Not planned: a full token-passing master.
 - **Done when:** the standard's example frames decode correctly.
 
-## Phase 12: PROFIBUS DP
+## Phase 12: PROFIBUS DP (done, GSD parsing left)
 
 - **Telegrams:** SD1, SD2, SD3, SD4 and the short acknowledge, sum-mod-256 checksum, 8E1 line settings,
   addresses and service access points.

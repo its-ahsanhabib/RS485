@@ -1,3 +1,4 @@
+import { profibusDp } from './profibus';
 import { bacnetMstp } from './bacnet';
 import { dnp3 } from './dnp3';
 import { modbusAscii } from './modbusAscii';
@@ -31,3 +32,4 @@ registerProtocol(pelcoD);
 registerProtocol(pelcoP);
 registerProtocol(dnp3);
 registerProtocol(bacnetMstp);
+registerProtocol(profibusDp);

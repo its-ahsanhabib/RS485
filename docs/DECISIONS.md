@@ -451,3 +451,31 @@ Choices made where the spec was open, newest last.
   exactly. I could not get the standard's own Annex G example frames, so the data CRC rests on the
   IBM-SDLC check value and residue (phase 9). A capture from a real MS/TP network is still the final test.
 - **Tests:** 599 (was 579).
+
+## Phase 12: PROFIBUS DP
+
+- **Telegrams** (`src/protocols/profibus/telegram.ts`): SD1, SD2 (with or without SAPs), SD3, SD4 (token) and
+  the short acknowledge E5, sum-mod-256 FCS (phase 9's `profibusFcs`) and the 0x16 end delimiter. Frames are
+  found by delimiter and length (SD2's repeated length and second 68 must agree, else it resynchronises);
+  a bad FCS or end delimiter keeps the telegram, marked BAD. Use **8E1** and the bus rate (45450, 93750,
+  187500, 500000, 1500000 … 12M).
+- **DP services** (`dp.ts`): named by SAP (55–62: Set_Slave_Add, Rd_Inp, Rd_Outp, Get_Cfg, Slave_Diag,
+  Global_Control, Set_Prm, Chk_Cfg; no SAP = cyclic data exchange), with decoded Slave_Diag status bits,
+  Set_Prm header (ident number, watchdog, min TSDR) and Global_Control commands.
+- **Builder:** token, FDL status, data exchange, diagnosis, Set_Prm, Chk_Cfg, Global_Control, Get_Cfg,
+  Rd_Inp, Rd_Outp, and a custom SD2 with function code, SAPs and data in hex.
+- **Sniffer:** requests pair with the next answer from the station they addressed (E5 pairs with the
+  pending request).
+- **Demo slave** (`Demo: PROFIBUS DP slave`, address 3, ident 0x1234): walks the real start-up order and
+  stays silent on data exchange until parameterised and configured. A wrong ident number or configuration is
+  reported in the diagnosis. It is for the Demo port only; the roadmap's "experimental single-slave query on
+  a quiet network" is just the Builder against a real slave.
+- **Honest limit:** unlike CRC-16/DNP, I had no published PROFIBUS telegram or capture to test against and
+  no copy of the standard. The telegram structure, FCS rule, SAP numbers, function codes and DP status/command
+  bit meanings are written from my knowledge of IEC 61158 / EN 50170 and are tested by round trips and
+  self-consistency only. Treat decoded status bits as unverified until checked against a real device or capture.
+  GSD file parsing was not done.
+- **Fixed on the way:** the phase 11 id `bacnet-mstp` (and now `profibus-dp`) was missing from the
+  reserved built-in ids (my script edit silently missed the reflowed list), so a custom protocol could have
+  taken it. Now covered by a test.
+- **Tests:** 618 (was 599).

@@ -67,6 +67,8 @@ export const BUILTIN_IDS: readonly string[] = [
   'pelco-d',
   'pelco-p',
   'dnp3',
+  'bacnet-mstp',
+  'profibus-dp',
 ];
 export const MAX_FRAME = 1024;
 export const CHECKSUM_TYPES: readonly CustomChecksumType[] = [
