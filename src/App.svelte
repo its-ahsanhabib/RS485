@@ -1,0 +1,56 @@
+<script lang="ts">
+  import { app } from './app/state.svelte';
+  import TopBar from './ui/TopBar.svelte';
+  import NavBar from './ui/NavBar.svelte';
+  import SupportBanner from './ui/SupportBanner.svelte';
+  import TerminalView from './modes/terminal/TerminalView.svelte';
+  import BuilderView from './modes/builder/BuilderView.svelte';
+  import PollerView from './modes/poller/PollerView.svelte';
+  import SnifferView from './modes/sniffer/SnifferView.svelte';
+  import PlotView from './modes/plot/PlotView.svelte';
+  import LibraryView from './modes/library/LibraryView.svelte';
+
+  const views = {
+    terminal: TerminalView,
+    builder: BuilderView,
+    poller: PollerView,
+    sniffer: SnifferView,
+    plot: PlotView,
+    library: LibraryView,
+  };
+  const View = $derived(views[app.mode]);
+</script>
+
+<div class="shell">
+  <SupportBanner />
+  <TopBar />
+  <div class="body">
+    <NavBar />
+    <main class="main">
+      <View />
+    </main>
+  </div>
+</div>
+
+<style>
+  .shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .main {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+  }
+  @media (max-width: 760px) {
+    .body {
+      flex-direction: column;
+    }
+  }
+</style>
