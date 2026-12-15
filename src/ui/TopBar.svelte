@@ -50,6 +50,7 @@
         <select bind:value={demoMode} aria-label="Demo port type" disabled={busy}>
           <option value="modbus">Demo: Modbus slave</option>
           <option value="loopback">Demo: loopback</option>
+          <option value="bus">Demo: bus traffic (Sniffer)</option>
         </select>
         <button disabled={busy} onclick={() => void connectDemo(demoMode)}>Open demo</button>
       </span>

@@ -66,6 +66,12 @@ Required: `id`, `name`, `bus` (as above), `startedAt` (date-time), `frames[]`. A
 `bus` sniffed with unknown direction) and `hex`; optional `crcOk`, `protocol`, `kind`, `pairId`,
 `decoded` (object).
 
+Captures recorded by the sniffer use `dir: "bus"` (direction is unknown on a shared bus) and `protocol:
+"modbus-rtu"`. `kind` is `request`, `response`, `exception` or `unknown` (a frame whose CRC failed, kept
+with `crcOk: false`). Only responses carry a `pairId`, of the form `f-<n>` where `n` is the
+zero-based index of the request in the same `frames` array; `decoded` holds the parsed fields, and a
+response's include the `startAddress` and `table` inherited from its request.
+
 ## Importing
 
 - **Merge** adds the file's records to yours. A record whose `id` already exists is skipped when

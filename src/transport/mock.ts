@@ -1,9 +1,10 @@
 import { Emitter } from '../util/emitter';
 import { ModbusSlaveSim } from './modbusSlaveSim';
+import { BusTraffic, type BusTrafficOptions } from './busTraffic';
 import type { RxChunk, Transport, TransportCloseInfo } from './transport';
 import type { BusSettings } from './types';
 
-export type MockMode = 'loopback' | 'modbus';
+export type MockMode = 'loopback' | 'modbus' | 'bus';
 
 export interface MockOptions {
   mode?: MockMode;
@@ -13,12 +14,15 @@ export interface MockOptions {
   chunkSize?: number | null;
   slave?: ModbusSlaveSim;
   now?: () => number;
+  /** Settings for the `bus` mode's scripted conversation. */
+  traffic?: Partial<Omit<BusTrafficOptions, 'emit'>>;
 }
 
 /**
  * In-memory fake port for tests and the Demo port.
  * - `loopback`: every written byte comes straight back.
  * - `modbus`: a scripted Modbus RTU slave answers requests.
+ * - `bus`: a master and two slaves talk to each other on their own (for trying the Sniffer).
  */
 export class MockTransport implements Transport {
   readonly kind = 'mock' as const;
@@ -38,17 +42,24 @@ export class MockTransport implements Transport {
   private latencyMs: number;
   private chunkSize: number | null;
   private now: () => number;
+  private traffic: BusTraffic | null = null;
+  private trafficOpts: MockOptions['traffic'];
 
   constructor(opts: MockOptions = {}) {
     this.mode = opts.mode ?? 'loopback';
     this.latencyMs = opts.latencyMs ?? 2;
     this.chunkSize = opts.chunkSize ?? null;
     this.now = opts.now ?? (() => performance.now());
+    this.trafficOpts = opts.traffic;
     this.slave = opts.slave ?? new ModbusSlaveSim({ now: this.now });
   }
 
   get label(): string {
-    return this.mode === 'loopback' ? 'Demo (loopback)' : 'Demo (Modbus slave)';
+    return this.mode === 'loopback'
+      ? 'Demo (loopback)'
+      : this.mode === 'modbus'
+        ? 'Demo (Modbus slave)'
+        : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -58,6 +69,16 @@ export class MockTransport implements Transport {
     if (this.opened) throw new Error('Port is already open');
     this.bus = { ...bus };
     this.opened = true;
+    if (this.mode === 'bus') {
+      this.traffic = new BusTraffic({
+        now: this.now,
+        ...this.trafficOpts,
+        emit: (bytes) => {
+          if (this.opened) this.dataE.emit({ bytes, t: this.now() });
+        },
+      });
+      this.traffic.start();
+    }
   }
 
   async close(): Promise<void> {
@@ -69,6 +90,7 @@ export class MockTransport implements Transport {
     if (!this.opened) throw new Error('Port is not open');
     const copy = bytes.slice();
     this.written.push(copy);
+    if (this.mode === 'bus') return; // the bus conversation is independent of what we write
     const reply = this.mode === 'loopback' ? copy.slice() : this.slave.handle(copy);
     if (reply) this.inject(reply);
   }
@@ -113,6 +135,8 @@ export class MockTransport implements Transport {
 
   private teardown(info: TransportCloseInfo): void {
     this.opened = false;
+    this.traffic?.stop();
+    this.traffic = null;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     this.closeE.emit(info);

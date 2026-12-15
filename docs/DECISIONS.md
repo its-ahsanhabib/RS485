@@ -177,3 +177,59 @@ Choices made where the spec was open, newest last.
 - **Job form** is persisted as a draft (settings table) like the Builder; "Save job" stores it in
   the library's poll jobs. `Max per request` defaults to the protocol limit and follows the function
   code until the user changes it.
+
+## Phase 5
+
+- **Passive by construction, not by UI.** Starting the sniffer takes the read-only lock in
+  `connection.ts` (`lockReadOnly('Sniffer')`); `send`, `sendBreak` and therefore every request
+  (Builder, Poller, "Send now") are refused there, whatever the UI does. The sniffer pipeline itself
+  has no way to transmit. Verified at the wire: with the poller having sent 6 frames, forcing every
+  disabled Send/BREAK/Start control and the Enter key during sniffing left the port at 6 writes and
+  0 breaks. A running poller is stopped (with a notice) before the lock is taken. The lock is
+  owned: a stale owner cannot release someone else's lock.
+- **Frame gap** = `max(minGap, 3.5 × char time) + slack` with defaults 2 ms and 1.5 ms, both editable
+  while sniffing; a fixed `interFrameMs` in the bus settings replaces the 3.5-character term. Timers
+  have whole-ms resolution, so the idle-flush delay is rounded **up**; rounding down made the idle
+  flush fire up to 1 ms before the gap rule (found by a test).
+- **Merged frames are split by CRC** (`splitFrames`): dynamic programming over start offsets finds a
+  way to cover the whole chunk with CRC-valid frames, preferring split points that match the lengths
+  the function code allows. A coincidental CRC match inside a frame can't derail it (tested with a
+  brute-forced frame that has one). If no full cover exists (a frame was corrupted) every valid frame
+  is still recovered and the rest comes back as `crcOk: false` pieces. Bounded: ≤ 256 bytes per
+  frame, chunks above 1024 bytes are not searched. Randomised tests: 3000 merged sequences of every
+  function code split back exactly; 400 corrupted ones never lose a byte.
+- **Fragment re-joining** (not in the spec, found necessary by the browser test): a frame can reach
+  the sniffer in pieces with a pause longer than the gap (adapter bursts, timer jitter), which would
+  show up as two tiny bad-CRC frames. A CRC-failed _tail_ is therefore held for up to
+  `max(30 ms, 4 × gap)`; if the next chunk completes it into valid frames they are joined (shown
+  as "re-joined"), otherwise the fragment is reported as a bad-CRC frame once the wait is over.
+  A bad fragment is never glued onto an unrelated valid frame. Trade-off: bad-CRC frames appear up
+  to ~30 ms late. With a 16 ms FTDI latency timer at low baud rates frames are chopped much finer than
+  this can repair, hence the help note to set the latency timer to 1 ms.
+- **Request/response classification** is stateful: a response is paired with the most recent request
+  of the same slave and function (a newer request replaces an unanswered older one). Cases a length
+  rule can't settle are decided against the pending request: FC05/06 echoes (identical frames), FC01/02
+  responses as short as a request, FC15/16 echoes, byte counts matching the requested quantity.
+  Known limit: two _identical_ FC05/06 requests in a row without a response in between look like a
+  request and its echo. Unknown function codes: the next frame with the same function is the answer.
+  Broadcasts (slave 0) never expect an answer. Responses with no request (we joined mid-conversation)
+  are shown flagged `?` and have no register addresses.
+- **Table data is compact** (hex string + a few fields); the inspector re-parses on demand, so 50,000
+  rows cost little. A filter keeps an index of matching frames that updates as frames arrive (no
+  rescans per redraw). The capture keeps everything; the table keeps the newest 50,000.
+- **Recording** writes batches of 200 frames or every second (whichever first), serialised, into the
+  chunked capture store from phase 3; a failed write stops recording with a message instead of
+  losing the session silently. Stopping with zero frames deletes the empty capture. The capture is
+  created at start so a crash still leaves what was written.
+- **Capture format:** `pairId` is only on responses (`f-<request index>`), `dir` is `bus`, `kind`
+  is `request`/`response`/`exception`/`unknown`, `decoded` carries the parsed fields incl. the
+  inherited `startAddress`/`table` (documented in JSON_FORMAT.md; no schema change needed).
+- **Viewing a saved capture** re-runs its raw frames through the same analyzer, so it works offline and
+  gives the same kinds, pairs and counters as live (only the "split from merged" count, which isn't
+  stored, shows 0). Up to the newest 200,000 frames are loaded.
+- **Demo "bus traffic" port** (`busTraffic.ts`): a scripted master and two slaves with frames split
+  in two, request+response merged into one chunk, corrupted responses (every 11th) and unanswered
+  requests (every 13th), so the sniffer can be tried and tested without hardware.
+- **Measuring "did it transmit?"** must be done at the wire: counting TX lines in the (virtualised)
+  terminal log is unreliable. The browser test imports the app's own connection module from the dev
+  server and reads the mock port's write counter.

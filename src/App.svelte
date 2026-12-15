@@ -13,6 +13,7 @@
   import { initStore } from './store/state.svelte';
   import { startBuilderPersistence } from './modes/builder/persist.svelte';
   import { startPollerPersistence } from './modes/poller/poller.svelte';
+  import { startSnifferPersistence } from './modes/sniffer/sniffer.svelte';
   import Toasts from './ui/Toasts.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import { startActivityTracking } from './app/requestQueue';
@@ -22,7 +23,9 @@
   attachTerminalLog();
   startActivityTracking();
   watchSerialDevices();
-  void initStore().then(() => Promise.all([startBuilderPersistence(), startPollerPersistence()]));
+  void initStore().then(() =>
+    Promise.all([startBuilderPersistence(), startPollerPersistence(), startSnifferPersistence()]),
+  );
 
   const views = {
     terminal: TerminalView,

@@ -202,8 +202,12 @@
             <button
               type="button"
               class="primary"
-              disabled={!connected || sending !== null}
-              title={connected ? 'Transmit this packet' : 'Connect a port first'}
+              disabled={!connected || sending !== null || !!app.port.readOnlyBy}
+              title={app.port.readOnlyBy
+                ? `Disabled: ${app.port.readOnlyBy} is active`
+                : connected
+                  ? 'Transmit this packet'
+                  : 'Connect a port first'}
               onclick={() => void send(p)}
             >
               {sending === p.id ? 'Sending…' : 'Send now'}

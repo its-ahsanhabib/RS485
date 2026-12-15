@@ -8,6 +8,11 @@ const TABLE: Uint16Array = (() => {
   return t;
 })();
 
+/** Feed one byte into a running CRC. A frame that includes its own CRC ends at residue 0. */
+export function crc16Step(crc: number, byte: number): number {
+  return (crc >>> 8) ^ TABLE[(crc ^ byte) & 0xff]!;
+}
+
 /** CRC-16/MODBUS (poly 0xA001 reflected, init 0xFFFF). Returns the 16-bit value. */
 export function crc16Modbus(data: Uint8Array, init = 0xffff): number {
   let crc = init;
