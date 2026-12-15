@@ -22,6 +22,8 @@ browser and talks to the serial adapter through the Web Serial API.
 | **DNP3** (serial): link, transport and application layers, integrity poll, decoded answer  | **BACnet MS/TP**: frames, NPDU/APDU, ReadProperty with the object and property named |
 | ![PROFIBUS DP](docs/screenshots/profibus.png)                                              | ![DMX monitor](docs/screenshots/dmx-monitor.png)                                     |
 | **PROFIBUS DP**: telegrams, SAPs, diagnosis decoded from the slave's answer                | **DMX512**: receive monitor, scenes, chases and fixture patch                        |
+| ![DNP3 master](docs/screenshots/dnp3-master.png)                                           | ![DNP3 outstation](docs/screenshots/dnp3-outstation.png)                             |
+| **DNP3 master**: integrity and event polls, CONFIRMs, points table with change highlight   | **DNP3 outstation**: editable point database, generators, buffered events            |
 
 ## Features
 
@@ -41,6 +43,10 @@ browser and talks to the serial adapter through the Web Serial API.
 - **Plot**: uPlot charts of polled or sniffed values (one panel per unit, shared time axis), legend
   toggles, 10 s / 1 min / 10 min / all windows, pause, zoom and pan, cursor readout, CSV and PNG export,
   replay of saved captures. 8 series at 10 Hz for 10 minutes stays at 60 fps.
+- **DNP3** (serial): a **master** that runs integrity and event polls on intervals (CONFIRMs, the restart bit
+  and IIN-triggered polls handled), with a live points table and an event log; and an **outstation** that
+  answers a master from an editable point database (binary inputs, analog inputs, counters), generates
+  events when points change, and keeps them until they are confirmed.
 - **Simulator**: a Modbus slave (RTU or ASCII) answering from a register table you edit, with generated
   (sine, ramp, counter, random) values and an activity log.
 - **DMX512** _(experimental)_: universe sender with a 512-channel slider grid, two ways to make the BREAK
@@ -63,7 +69,7 @@ In other browsers the app starts in offline mode (builder, library, plot replay,
 
 ## Try it without hardware
 
-Open any **Demo** port in the top bar: a Modbus RTU or ASCII slave, a DNP3 outstation, a BACnet MS/TP
+Open any **Demo** port in the top bar: a Modbus RTU or ASCII slave, a DNP3 outstation (or a DNP3 master that polls you), a BACnet MS/TP
 node, a PROFIBUS DP slave, a DMX512 source (for the monitor), a loopback, a simulated bus conversation
 (for the Sniffer), or a master that polls you (for the Simulator).
 
@@ -73,14 +79,14 @@ How far each protocol has been checked. "Verified" means against published test 
 implementations; "from the standard" means written from the specification and tested by round trips, so
 a capture from a real device is the next test.
 
-| Protocol           | Builder | Sniffer | Notes                                                                                                                                        |
-| ------------------ | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Modbus RTU / ASCII | yes     | yes     | Verified (CRC/LRC vectors, spec examples); poller and simulator                                                                              |
-| DNP3 (serial)      | yes     | yes     | Link CRC verified against a published frame; layers above from the standard. No poller or simulator yet                                      |
-| BACnet MS/TP       | yes     | yes     | Header CRC verified against a published header; data CRC and APDU encodings from the standard. Experimental node, not a token-passing master |
-| PROFIBUS DP        | yes     | yes     | From the standard only; treat decoded status bits as unverified. No GSD parsing                                                              |
-| DMX512             | sender  | monitor | Needs adapter support for BREAK; both BREAK methods are adapter-dependent                                                                    |
-| Pelco-D / P        | yes     | no      | One-way protocol                                                                                                                             |
+| Protocol           | Builder | Sniffer | Notes                                                                                                                                                                                         |
+| ------------------ | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modbus RTU / ASCII | yes     | yes     | Verified (CRC/LRC vectors, spec examples); poller and simulator                                                                                                                               |
+| DNP3 (serial)      | yes     | yes     | Link CRC verified against a published frame; layers above from the standard. Master (poller) and outstation simulator, tested against each other; no unsolicited responses or control outputs |
+| BACnet MS/TP       | yes     | yes     | Header CRC verified against a published header; data CRC and APDU encodings from the standard. Experimental node, not a token-passing master                                                  |
+| PROFIBUS DP        | yes     | yes     | From the standard only; treat decoded status bits as unverified. No GSD parsing                                                                                                               |
+| DMX512             | sender  | monitor | Needs adapter support for BREAK; both BREAK methods are adapter-dependent                                                                                                                     |
+| Pelco-D / P        | yes     | no      | One-way protocol                                                                                                                                                                              |
 
 ## Development
 

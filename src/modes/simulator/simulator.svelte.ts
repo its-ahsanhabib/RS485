@@ -55,6 +55,8 @@ export function startSimulator(): string | null {
   if (app.port.status !== 'connected')
     return 'Connect a port first (top bar), or open the Demo master';
   if (app.port.readOnlyBy) return `Transmit is disabled: ${app.port.readOnlyBy} is active`;
+  if (busUse.dnp3Master)
+    return 'Stop the DNP3 master first: it would act as a master on the same bus';
   if (pollRun.running) return 'Stop the poller first: it would act as a master on the same bus';
   engine.setUnit(simUi.unit);
   engine.setProtocol(simUi.protocol);

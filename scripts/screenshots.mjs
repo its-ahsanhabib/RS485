@@ -384,6 +384,32 @@ await builderShot('profibus', 'profibus', 'PROFIBUS DP', async (page) => {
   await page.close();
 }
 
+// ---- DNP3 master and outstation -----------------------------------------------------------------------
+{
+  const page = await newPage();
+  await demo(page, 'dnp3');
+  await nav(page, 'DNP3');
+  await sleep(300);
+  await clickText(page, 'button', 'Start polling');
+  await sleep(5000);
+  await shot(page, 'dnp3-master');
+  await page.close();
+
+  const out = await newPage();
+  await demo(out, 'dnp3-master');
+  await nav(out, 'DNP3');
+  await sleep(300);
+  await clickText(out, '[role=tab]', 'Outstation (simulator)');
+  await clickText(out, 'button', 'Start outstation');
+  await sleep(1200);
+  await out.evaluate(() => document.querySelector('.bin')?.click());
+  await out.select('select[aria-label="Source of Analog inputs 0"]', 'sine');
+  await out.select('select[aria-label="Source of Analog inputs 1"]', 'ramp');
+  await sleep(3500);
+  await shot(out, 'dnp3-outstation');
+  await out.close();
+}
+
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('done');

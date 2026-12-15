@@ -1,6 +1,9 @@
 import { Emitter } from '../util/emitter';
 import { ModbusSlaveSim } from './modbusSlaveSim';
 import { ProfibusSlave } from './profibusSlave';
+import { dnp3 } from '../protocols/dnp3';
+import { parseFragment, parseSegment } from '../protocols/dnp3/application';
+import { parseLinkFrame } from '../protocols/dnp3/link';
 import { BacnetNode } from './bacnetNode';
 import { Dnp3Outstation } from './dnp3Outstation';
 import { BusTraffic, DemoMaster, type BusTrafficOptions } from './busTraffic';
@@ -21,6 +24,7 @@ export type MockMode =
   | 'bus'
   | 'master'
   | 'dnp3'
+  | 'dnp3-master'
   | 'bacnet'
   | 'profibus'
   | 'dmx';
@@ -46,6 +50,8 @@ export interface MockOptions {
  * - `bacnet`: an experimental MS/TP node (MAC 5, device 1001) answers polls and ReadProperty.
  * - `profibus`: a PROFIBUS DP slave (address 3) that walks diagnosis, parameters, configuration and data exchange.
  * - `dmx`: a DMX512 source: 25 packets a second of 24 slots, each announced by a BreakError (for the receive monitor).
+ * - `dnp3-master`: a DNP3 master (address 1) polls outstation 10: events every second, integrity every 8 s, and it
+ *   CONFIRMs what you answer, for trying the Outstation page.
  * - `master`: a pretend master polls whoever listens (to try the Simulator); what we write is recorded.
  * - `bus`: a master and two slaves talk to each other on their own (for trying the Sniffer).
  */
@@ -80,10 +86,11 @@ export class MockTransport implements Transport {
   private master: DemoMaster | null = null;
   private trafficOpts: MockOptions['traffic'];
   private asciiFramer: DelimiterFramer | null = null;
-  private readonly outstation = new Dnp3Outstation();
+  private readonly outstation = new Dnp3Outstation({ demo: true });
   private readonly bacnet = new BacnetNode();
   private readonly profibus = new ProfibusSlave();
   private dmxTimer: ReturnType<typeof setInterval> | null = null;
+  private dnp3Timers: Array<ReturnType<typeof setInterval>> = [];
 
   constructor(opts: MockOptions = {}) {
     this.mode = opts.mode ?? 'loopback';
@@ -107,11 +114,13 @@ export class MockTransport implements Transport {
               ? 'Demo (BACnet MS/TP node)'
               : this.mode === 'profibus'
                 ? 'Demo (PROFIBUS DP slave)'
-                : this.mode === 'dmx'
-                  ? 'Demo (DMX512 source)'
-                  : this.mode === 'master'
-                    ? 'Demo (master polling you)'
-                    : 'Demo (bus traffic)';
+                : this.mode === 'dnp3-master'
+                  ? 'Demo (DNP3 master polling you)'
+                  : this.mode === 'dmx'
+                    ? 'Demo (DMX512 source)'
+                    : this.mode === 'master'
+                      ? 'Demo (master polling you)'
+                      : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -121,6 +130,21 @@ export class MockTransport implements Transport {
     if (this.opened) throw new Error('Port is already open');
     this.bus = { ...bus };
     this.opened = true;
+    if (this.mode === 'dnp3-master') {
+      let seq = 0;
+      const poll = (message: number) => {
+        if (this.opened)
+          this.dataE.emit({
+            bytes: dnp3.build({ dest: 10, src: 1, message, seq: seq++ & 0x0f }),
+            t: this.now(),
+          });
+      };
+      poll(0);
+      this.dnp3Timers.push(
+        setInterval(() => poll(2), 1000),
+        setInterval(() => poll(0), 8000),
+      );
+    }
     if (this.mode === 'dmx') {
       let n = 0;
       this.dmxTimer = setInterval(() => {
@@ -160,6 +184,22 @@ export class MockTransport implements Transport {
     const copy = bytes.slice();
     this.written.push(copy);
     this.log.push({ op: 'write', bytes: copy });
+    if (this.mode === 'dnp3-master') {
+      // CONFIRM an answer that asks for it, as a real master does
+      const p = parseLinkFrame(copy);
+      const seg = p.ok ? parseSegment(p.userData) : null;
+      const frag = seg && seg.fir && seg.fin ? parseFragment(seg.payload) : null;
+      if (frag?.control.con)
+        this.inject(
+          dnp3.build({
+            dest: p.src === 10 ? 10 : p.src,
+            src: 1,
+            message: 9,
+            seq: frag.control.seq,
+          }),
+        );
+      return;
+    }
     if (this.mode === 'bus' || this.mode === 'master' || this.mode === 'dmx') return; // independent of what we write (it is recorded above)
     if (this.mode === 'modbus-ascii') {
       // writes may split a frame anywhere: assemble lines before answering
@@ -249,6 +289,8 @@ export class MockTransport implements Transport {
 
   private teardown(info: TransportCloseInfo): void {
     this.opened = false;
+    for (const t of this.dnp3Timers) clearInterval(t);
+    this.dnp3Timers = [];
     if (this.dmxTimer) clearInterval(this.dmxTimer);
     this.dmxTimer = null;
     this.traffic?.stop();

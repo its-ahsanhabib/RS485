@@ -533,3 +533,35 @@ Choices made where the spec was open, newest last.
   and optional header buttons. The collapsed ids are saved with the other small UI settings (`collapsed` in
   `rs485kit.ui.v1`, loaded defensively: only short strings, at most 200). Used for the Builder's Request, Library and
   Response cards and the DMX Scenes, Chases, Fixtures and Receive monitor cards.
+
+## DNP3 master (poller) and outstation simulator
+
+- **A page of its own** (`DNP3`, Alt+7; Help is now Alt+0): the Modbus Poller and Simulator are built around register
+  maps, which DNP3 does not have, so the DNP3 roles share a page with two tabs, Master and Outstation, built from the
+  same Collapsible cards and Tabs as the rest.
+- **Master** (`src/modes/dnp3/`): `receiver.ts` finds link frames by length, drops bad CRCs, joins transport segments
+  into application fragments; `exchange.ts` sends one request and collects the whole answer, CONFIRMing every
+  fragment that asks (this is also what makes an outstation release its events) and following multi-fragment
+  answers; `master.ts` schedules an integrity poll (class 1, 2, 3, then 0) and event polls, keeps the point table
+  and a 500-event log, clears the restart bit and re-polls, and polls for events at once when the IIN says a class
+  has some. Those IIN-triggered polls are at least 100 ms apart: without that, an outstation whose points change
+  all the time made the master hammer the bus (the demo did, until the demo was slowed down too).
+- **Outstation** (`src/transport/dnp3Outstation.ts`, rewritten around a point database): class 0 and per-group
+  reads with start-stop, count and "all" ranges and the 16/32-bit variations (clamped, with the over-range flag),
+  events per kind assigned to class 1, 2, 3 or none, an analog deadband, a bounded event buffer with the overflow
+  IIN bit, events kept until a CONFIRM with the right sequence number, the restart bit (set at start, cleared by a
+  WRITE of g80 v1 index 7), time delay measurement, restarts. `Dnp3OutstationSim` puts it on the bus (framing,
+  echo and stale-buffer handling, a reply chain through the shared request queue) and adds generators
+  (sine, ramp, counting, random) that move analog and counter points and so produce events.
+- **Limits, on purpose:** no unsolicited responses (enable/disable is accepted and ignored), no control outputs
+  (SELECT/OPERATE answer "function not supported"), no time sync, requests must fit one segment, at most 100
+  points per kind and 100 buffered events (so a response stays well under 2 KB). Event timestamps are sent by
+  the outstation but the master shows arrival time. The DNP3 master does not feed the Plot page.
+- **Bus rules:** `busUse` now also tracks `dnp3Outstation` and `dnp3Master`; masters and slaves (Modbus and DNP3)
+  refuse to start next to each other, as the Modbus poller and simulator already did.
+- **Demo ports:** `DNP3 outstation` now moves its values at most once a second; new `A DNP3 master polling you`
+  polls every second and confirms what you answer, so the Outstation tab can be tried without hardware.
+- **Not verified against real devices:** like the rest of DNP3 here, tested master against outstation (both mine)
+  and against the published link frame; interoperability with a real RTU or master is untested.
+- **Tests:** 692 (was 655): receiver, exchange, outstation (data, ranges, events, confirm, overflow, deadband),
+  master (integrity, events, IIN trigger, spacing, timeouts, fatal errors), the bus engine, and the page state.

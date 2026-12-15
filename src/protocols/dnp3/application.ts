@@ -112,6 +112,7 @@ const SIZES: Record<string, number> = {
   '1:2': 1,
   '2:1': 1,
   '2:2': 7,
+  '2:3': 3,
   '10:2': 1,
   '12:1': 11,
   '20:1': 5,
@@ -124,15 +125,22 @@ const SIZES: Record<string, number> = {
   '21:10': 2,
   '22:1': 5,
   '22:2': 3,
+  '22:5': 11,
+  '22:6': 9,
   '30:1': 5,
   '30:2': 3,
   '30:3': 4,
   '30:4': 2,
   '30:5': 5,
+  '30:6': 9,
   '32:1': 5,
   '32:2': 3,
   '32:3': 11,
   '32:4': 9,
+  '32:5': 5,
+  '32:6': 9,
+  '32:7': 11,
+  '32:8': 15,
   '50:1': 6,
   '51:1': 6,
   '51:2': 6,
@@ -142,6 +150,52 @@ const SIZES: Record<string, number> = {
   '60:2': 0,
   '60:3': 0,
   '60:4': 0,
+};
+
+/** Variations whose first byte is a quality-flags byte. */
+const FLAGGED = new Set([
+  '1:2',
+  '2:1',
+  '2:2',
+  '2:3',
+  '10:2',
+  '20:1',
+  '20:2',
+  '21:1',
+  '21:2',
+  '22:1',
+  '22:2',
+  '22:5',
+  '22:6',
+  '30:1',
+  '30:2',
+  '30:5',
+  '30:6',
+  '32:1',
+  '32:2',
+  '32:3',
+  '32:4',
+  '32:5',
+  '32:6',
+  '32:7',
+  '32:8',
+]);
+
+/** Kinds of points a master keeps: static groups 1/10/20/30 and their event groups 2/11/22/32. */
+export type PointKind = 'binary' | 'binaryOutput' | 'counter' | 'analog';
+const KIND_OF_GROUP: Record<number, [PointKind, boolean]> = {
+  1: ['binary', false],
+  2: ['binary', true],
+  10: ['binaryOutput', false],
+  11: ['binaryOutput', true],
+  20: ['counter', false],
+  22: ['counter', true],
+  30: ['analog', false],
+  32: ['analog', true],
+};
+export const pointKindOfGroup = (g: number): { kind: PointKind; event: boolean } | null => {
+  const k = KIND_OF_GROUP[g];
+  return k ? { kind: k[0], event: k[1] } : null;
 };
 
 const GROUP_NAMES: Record<number, string> = {
@@ -212,15 +266,19 @@ function decodeValue(g: number, v: number, b: Uint8Array, o: number): Point['val
   switch (`${g}:${v}`) {
     case '1:2':
     case '2:1':
+    case '2:2':
+    case '2:3':
     case '10:2':
       return b[o]! & 0x80 ? 'ON' : 'OFF';
     case '20:1':
     case '21:1':
     case '22:1':
+    case '22:5':
       return u(b, o + 1, 4);
     case '20:2':
     case '21:2':
     case '22:2':
+    case '22:6':
       return u(b, o + 1, 2);
     case '20:5':
     case '21:9':
@@ -230,14 +288,24 @@ function decodeValue(g: number, v: number, b: Uint8Array, o: number): Point['val
       return u(b, o, 2);
     case '30:1':
     case '32:1':
+    case '32:3':
       return s(b, o + 1, 4);
     case '30:2':
     case '32:2':
+    case '32:4':
       return s(b, o + 1, 2);
     case '30:3':
       return s(b, o, 4);
     case '30:4':
       return s(b, o, 2);
+    case '30:6':
+    case '32:6':
+    case '32:8':
+      return (
+        Math.round(new DataView(b.buffer, b.byteOffset + o + 1, 8).getFloat64(0, true) * 1e6) / 1e6
+      );
+    case '32:5':
+    case '32:7':
     case '30:5':
       return (
         Math.round(new DataView(b.buffer, b.byteOffset + o + 1, 4).getFloat32(0, true) * 1e4) / 1e4
@@ -295,7 +363,7 @@ export function parseObjects(b: Uint8Array, from: number): ObjectsParse {
     blocks.push(block);
     if (rangeCode === 6) continue; // a request for everything: no data follows
     // group 1/10 variation 1 are packed bits: one bit per point
-    if ((group === 1 || group === 10) && variation === 1) {
+    if ((group === 1 || group === 10 || group === 80) && variation === 1) {
       const bytes = Math.ceil(count / 8);
       if (p + bytes > b.length) return { blocks, problem: 'Truncated packed bits' };
       for (let i = 0; i < count; i++)
@@ -319,13 +387,7 @@ export function parseObjects(b: Uint8Array, from: number): ObjectsParse {
       block.points.push({
         index,
         value: size ? decodeValue(group, variation, b, o) : null,
-        ...(size &&
-        (group === 1 || group === 2 || group === 20 || group === 30) &&
-        variation !== 5 &&
-        !(group === 20 && variation >= 5) &&
-        !(group === 30 && variation >= 3 && variation <= 4)
-          ? { flags: b[o]! }
-          : {}),
+        ...(size && FLAGGED.has(`${group}:${variation}`) ? { flags: b[o]! } : {}),
       });
       p += need;
     }

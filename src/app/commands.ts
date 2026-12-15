@@ -24,6 +24,7 @@ const DEMOS: Array<[MockMode, string, string]> = [
   ['modbus', 'Modbus RTU slave', 'modbus rtu'],
   ['modbus-ascii', 'Modbus ASCII slave', 'modbus ascii'],
   ['dnp3', 'DNP3 outstation', 'dnp3'],
+  ['dnp3-master', 'A DNP3 master polling you (for the Outstation)', 'dnp3 outstation simulator'],
   ['bacnet', 'BACnet MS/TP node', 'bacnet mstp'],
   ['profibus', 'PROFIBUS DP slave', 'profibus dp'],
   ['dmx', 'DMX512 source (monitor)', 'dmx lighting'],

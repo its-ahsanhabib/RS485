@@ -154,8 +154,13 @@
       <dd>Live charts of polled or sniffed values, or an offline replay of a saved capture.</dd>
       <dt>Simulator</dt>
       <dd>Act as a Modbus slave: answer a master from a register table you edit.</dd>
+      <dt>DNP3</dt>
+      <dd>
+        A master that polls an outstation (integrity and event polls, CONFIRMs, restart bit), and an
+        outstation simulator with an editable point database that buffers events.
+      </dd>
       <dt>DMX (exp.)</dt>
-      <dd>Send a DMX512 universe with 512 sliders.</dd>
+      <dd>Send a DMX512 universe with 512 sliders, scenes and chases; monitor a DMX line.</dd>
       <dt>Library</dt>
       <dd>
         Saved packets, register maps, poll jobs, captures and custom protocols; export and import as

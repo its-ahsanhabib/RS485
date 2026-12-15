@@ -54,6 +54,7 @@
           <option value="modbus">Demo: Modbus slave</option>
           <option value="modbus-ascii">Demo: Modbus ASCII slave</option>
           <option value="dnp3">Demo: DNP3 outstation</option>
+          <option value="dnp3-master">Demo: a DNP3 master polling you (Outstation)</option>
           <option value="bacnet">Demo: BACnet MS/TP node</option>
           <option value="profibus">Demo: PROFIBUS DP slave</option>
           <option value="dmx">Demo: DMX512 source (Monitor)</option>

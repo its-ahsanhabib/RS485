@@ -24,7 +24,7 @@ Each phase ends with passing tests, a browser check, updated docs and a commit, 
 - **Done when:** the existing Modbus sniffer tests pass unchanged on the new pipeline, and a stub
   protocol can be sniffed end to end.
 
-## Phase 10: DNP3 (serial), the most feasible, so first (done, except the Poller and simulator)
+## Phase 10: DNP3 (serial), the most feasible, so first (done)
 
 - **Link layer:** `05 64` start, length, control, destination and source, CRC-16/DNP, 16-byte data
   blocks each with its own CRC.

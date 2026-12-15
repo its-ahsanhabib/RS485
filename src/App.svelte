@@ -12,6 +12,7 @@
   import DmxView from './modes/dmx/DmxView.svelte';
   import HelpView from './modes/help/HelpView.svelte';
   import SimulatorView from './modes/simulator/SimulatorView.svelte';
+  import Dnp3View from './modes/dnp3/Dnp3View.svelte';
   import ShortcutsDialog from './ui/ShortcutsDialog.svelte';
   import CommandPalette from './ui/CommandPalette.svelte';
   import { paletteUi } from './app/palette.svelte';
@@ -29,6 +30,7 @@
   import { attachPlotSources, startPlotPersistence } from './modes/plot/plot.svelte';
   import { startDmxPersistence } from './modes/dmx/dmx.svelte';
   import { startSimulatorPersistence } from './modes/simulator/simulator.svelte';
+  import { startDnp3Persistence } from './modes/dnp3/dnp3.svelte';
   import Toasts from './ui/Toasts.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import { startActivityTracking } from './app/requestQueue';
@@ -78,6 +80,7 @@
         startPlotPersistence(),
         startDmxPersistence(),
         startSimulatorPersistence(),
+        startDnp3Persistence(),
       ]),
     );
 
@@ -88,6 +91,7 @@
     sniffer: SnifferView,
     plot: PlotView,
     simulator: SimulatorView,
+    dnp3: Dnp3View,
     dmx: DmxView,
     help: HelpView,
     library: LibraryView,

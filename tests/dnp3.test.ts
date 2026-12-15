@@ -181,7 +181,7 @@ describe('mock DNP3 outstation', () => {
     await t.close();
   });
   it('unsupported function codes set the IIN bit', () => {
-    const o = new Dnp3Outstation();
+    const o = new Dnp3Outstation({ demo: true });
     const r = o.handle(dnp3.build({ dest: 10, src: 1, message: 18, function: 3, objects: '' }))!;
     expect(dnp3.parse(r).fields.iin).toContain('Function code not supported');
   });
@@ -207,7 +207,7 @@ describe('DNP3 sniffer', () => {
     return frames;
   }
   it('finds, decodes and pairs a conversation however it is chopped', () => {
-    const o = new Dnp3Outstation();
+    const o = new Dnp3Outstation({ demo: true });
     const req = dnp3.build({ dest: 10, src: 1, message: 0, seq: 2 });
     const res = o.handle(req)!;
     const all = Uint8Array.from([...req, ...res]);

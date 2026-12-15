@@ -30,14 +30,16 @@ describe('matchShortcut', () => {
     expect(matchShortcut(k({ key: 'c', code: 'KeyC', ctrlKey: true }))).toBeNull(); // and copy
   });
 
-  it('Alt+1…9 switch to the nine modes, in order', () => {
-    expect(MODES).toHaveLength(9);
+  it('Alt+1…9 and Alt+0 switch to the ten modes, in order', () => {
+    expect(MODES).toHaveLength(10);
     for (let i = 1; i <= 9; i++) {
       expect(matchShortcut(k({ key: String(i), code: `Digit${i}`, altKey: true }))).toEqual({
         mode: MODES[i - 1],
       });
     }
-    expect(matchShortcut(k({ key: '0', code: 'Digit0', altKey: true }))).toBeNull();
+    expect(matchShortcut(k({ key: '0', code: 'Digit0', altKey: true }))).toEqual({
+      mode: MODES[9],
+    });
     expect(matchShortcut(k({ key: '1', code: 'Digit1' }))).toBeNull();
   });
 

@@ -27,9 +27,10 @@ export function matchShortcut(e: KeyLike): ShortcutId | null {
   if (e.altKey && !mod) {
     if (e.code === 'KeyP') return 'pause';
     if (e.code === 'KeyC') return 'clear';
-    const m = /^Digit([1-9])$/.exec(e.code);
+    const m = /^Digit([0-9])$/.exec(e.code);
     if (m) {
-      const mode = MODES[Number(m[1]) - 1];
+      // 1…9 are the first nine pages, 0 the tenth
+      const mode = MODES[(Number(m[1]) + 9) % 10];
       if (mode) return { mode };
     }
   }
@@ -64,8 +65,8 @@ export const SHORTCUT_LIST: ReadonlyArray<{ keys: string; does: string }> = [
   { keys: 'Alt + P', does: 'Pause / stop (terminal log, plot, polling, sniffing, simulator, DMX)' },
   { keys: 'Alt + C', does: 'Clear the log, table or plot data' },
   {
-    keys: 'Alt + 1 … 9',
-    does: 'Go to Terminal, Builder, Poller, Sniffer, Plot, Simulator, DMX, Library, Help',
+    keys: 'Alt + 1 … 9, 0',
+    does: 'Go to Terminal, Builder, Poller, Sniffer, Plot, Simulator, DNP3, DMX, Library, Help',
   },
   { keys: 'Ctrl/⌘ + K', does: 'Command palette: go anywhere, connect, open a demo, switch theme' },
   { keys: '?', does: 'Show this list' },
