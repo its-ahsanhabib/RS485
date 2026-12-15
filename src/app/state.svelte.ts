@@ -14,8 +14,13 @@ export const app = $state({
   bannerDismissed: initial.bannerDismissed,
   port: {
     status: 'disconnected' as PortStatus,
+    kind: null as 'serial' | 'mock' | null,
     label: null as string | null,
     error: null as string | null,
+    /** Label of a previously used port that is still granted, offered as "Reconnect". */
+    remembered: null as string | null,
+    /** Set while a mode (the sniffer) forbids all transmission. */
+    readOnlyBy: null as string | null,
   },
 });
 

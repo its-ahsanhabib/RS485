@@ -1,0 +1,120 @@
+import { Emitter } from '../util/emitter';
+import { ModbusSlaveSim } from './modbusSlaveSim';
+import type { RxChunk, Transport, TransportCloseInfo } from './transport';
+import type { BusSettings } from './types';
+
+export type MockMode = 'loopback' | 'modbus';
+
+export interface MockOptions {
+  mode?: MockMode;
+  /** Delay before response bytes appear. */
+  latencyMs?: number;
+  /** Split responses into chunks of this many bytes (simulates a slow USB adapter). */
+  chunkSize?: number | null;
+  slave?: ModbusSlaveSim;
+  now?: () => number;
+}
+
+/**
+ * In-memory fake port for tests and the Demo port.
+ * - `loopback`: every written byte comes straight back.
+ * - `modbus`: a scripted Modbus RTU slave answers requests.
+ */
+export class MockTransport implements Transport {
+  readonly kind = 'mock' as const;
+  readonly mode: MockMode;
+  readonly slave: ModbusSlaveSim;
+  /** Everything written, one entry per write call. */
+  readonly written: Uint8Array[] = [];
+  /** Break durations requested. */
+  readonly breaks: number[] = [];
+  bus: BusSettings | null = null;
+
+  private dataE = new Emitter<RxChunk>();
+  private closeE = new Emitter<TransportCloseInfo>();
+  private errorE = new Emitter<Error>();
+  private opened = false;
+  private timers = new Set<ReturnType<typeof setTimeout>>();
+  private latencyMs: number;
+  private chunkSize: number | null;
+  private now: () => number;
+
+  constructor(opts: MockOptions = {}) {
+    this.mode = opts.mode ?? 'loopback';
+    this.latencyMs = opts.latencyMs ?? 2;
+    this.chunkSize = opts.chunkSize ?? null;
+    this.now = opts.now ?? (() => performance.now());
+    this.slave = opts.slave ?? new ModbusSlaveSim({ now: this.now });
+  }
+
+  get label(): string {
+    return this.mode === 'loopback' ? 'Demo (loopback)' : 'Demo (Modbus slave)';
+  }
+  get isOpen(): boolean {
+    return this.opened;
+  }
+
+  async open(bus: BusSettings): Promise<void> {
+    if (this.opened) throw new Error('Port is already open');
+    this.bus = { ...bus };
+    this.opened = true;
+  }
+
+  async close(): Promise<void> {
+    if (!this.opened) return;
+    this.teardown({ reason: 'closed' });
+  }
+
+  async write(bytes: Uint8Array): Promise<void> {
+    if (!this.opened) throw new Error('Port is not open');
+    const copy = bytes.slice();
+    this.written.push(copy);
+    const reply = this.mode === 'loopback' ? copy.slice() : this.slave.handle(copy);
+    if (reply) this.inject(reply);
+  }
+
+  async setBreak(ms: number): Promise<void> {
+    if (!this.opened) throw new Error('Port is not open');
+    this.breaks.push(ms);
+  }
+
+  /** Make bytes appear on the receive side after the configured latency. */
+  inject(bytes: Uint8Array): void {
+    const size = this.chunkSize && this.chunkSize > 0 ? this.chunkSize : bytes.length;
+    for (let o = 0; o < bytes.length; o += size) {
+      const chunk = bytes.slice(o, o + size);
+      const timer = setTimeout(() => {
+        this.timers.delete(timer);
+        if (this.opened) this.dataE.emit({ bytes: chunk, t: this.now() });
+      }, this.latencyMs);
+      this.timers.add(timer);
+    }
+  }
+
+  /** Test hook: behave as if the USB adapter was pulled out. */
+  simulateUnplug(): void {
+    if (this.opened) this.teardown({ reason: 'lost', error: new Error('Device disconnected') });
+  }
+
+  /** Test hook: a recoverable line error (framing/parity/overrun). */
+  simulateLineError(message = 'FramingError'): void {
+    this.errorE.emit(new Error(message));
+  }
+
+  onData(cb: (chunk: RxChunk) => void): () => void {
+    return this.dataE.on(cb);
+  }
+  onClose(cb: (info: TransportCloseInfo) => void): () => void {
+    return this.closeE.on(cb);
+  }
+  onError(cb: (error: Error) => void): () => void {
+    return this.errorE.on(cb);
+  }
+
+  private teardown(info: TransportCloseInfo): void {
+    this.opened = false;
+    for (const t of this.timers) clearTimeout(t);
+    this.timers.clear();
+    this.closeE.emit(info);
+  }
+}

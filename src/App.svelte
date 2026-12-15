@@ -9,6 +9,12 @@
   import SnifferView from './modes/sniffer/SnifferView.svelte';
   import PlotView from './modes/plot/PlotView.svelte';
   import LibraryView from './modes/library/LibraryView.svelte';
+  import { watchSerialDevices } from './app/connection';
+  import { attachTerminalLog } from './modes/terminal/terminalLog';
+
+  // Record bus traffic from the start, even while another mode is on screen.
+  attachTerminalLog();
+  watchSerialDevices();
 
   const views = {
     terminal: TerminalView,

@@ -1,7 +1,11 @@
 <script lang="ts">
   import { app } from '../app/state.svelte';
   import { busLabel } from '../transport/types';
+  import { connectDemo, connectSerial, disconnect, reconnectLast } from '../app/connection';
+  import type { MockMode } from '../transport/mock';
   import PortSettings from './PortSettings.svelte';
+
+  let demoMode = $state<MockMode>('modbus');
 
   const statusText = $derived(
     {
@@ -12,6 +16,7 @@
     }[app.port.status],
   );
   const connected = $derived(app.port.status === 'connected');
+  const busy = $derived(app.port.status === 'connecting');
 </script>
 
 <header class="topbar">
@@ -21,14 +26,34 @@
   </div>
 
   <div class="port">
-    <!-- Transport is wired up in phase 1 (src/transport/serial.ts). -->
-    <button
-      class:primary={!connected}
-      disabled={!app.support.supported || app.port.status === 'connecting'}
-      title={app.support.supported ? 'Select a serial port' : (app.support.reason ?? '')}
-    >
-      {connected ? 'Disconnect' : 'Connect'}
-    </button>
+    {#if connected}
+      <button onclick={() => void disconnect()}>Disconnect</button>
+    {:else}
+      <button
+        class="primary"
+        disabled={!app.support.supported || busy}
+        title={app.support.supported ? 'Select a serial port' : (app.support.reason ?? '')}
+        onclick={() => void connectSerial()}
+      >
+        Connect
+      </button>
+      {#if app.port.remembered}
+        <button
+          disabled={busy}
+          onclick={() => void reconnectLast()}
+          title="Reopen the last used port"
+        >
+          Reconnect {app.port.remembered}
+        </button>
+      {/if}
+      <span class="demo">
+        <select bind:value={demoMode} aria-label="Demo port type" disabled={busy}>
+          <option value="modbus">Demo: Modbus slave</option>
+          <option value="loopback">Demo: loopback</option>
+        </select>
+        <button disabled={busy} onclick={() => void connectDemo(demoMode)}>Open demo</button>
+      </span>
+    {/if}
     <span class="status {app.port.status}" aria-live="polite">
       <span class="dot"></span>{statusText}
     </span>
@@ -58,6 +83,11 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .demo {
+    display: inline-flex;
+    gap: 0.3rem;
   }
   .status {
     display: inline-flex;
