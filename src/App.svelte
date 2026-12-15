@@ -10,10 +10,12 @@
   import PlotView from './modes/plot/PlotView.svelte';
   import LibraryView from './modes/library/LibraryView.svelte';
   import { watchSerialDevices } from './app/connection';
+  import { startActivityTracking } from './app/requestQueue';
   import { attachTerminalLog } from './modes/terminal/terminalLog';
 
   // Record bus traffic from the start, even while another mode is on screen.
   attachTerminalLog();
+  startActivityTracking();
   watchSerialDevices();
 
   const views = {

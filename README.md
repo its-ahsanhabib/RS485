@@ -4,7 +4,7 @@ A client-side web app for testing RS485 devices and protocols (Modbus RTU first)
 [Web Serial API](https://developer.mozilla.org/docs/Web/API/Web_Serial_API). No backend: your data
 stays in the browser (IndexedDB) and moves between machines only through JSON export/import.
 
-> Status: early development (phase 1: transport + raw terminal). See `prompt.md` for the roadmap.
+> Status: early development (phase 2: Modbus RTU builder). See `prompt.md` for the roadmap.
 
 ## What works today
 
@@ -12,6 +12,9 @@ stays in the browser (IndexedDB) and moves between machines only through JSON ex
   HEX/ASCII/both, pause, clear, autoscroll, 50k-line ring buffer.
 - Real serial ports (Chrome/Edge) with 300–921600 baud or a custom rate, 7/8 data bits, parity,
   1/2 stop bits, BREAK, reconnect to the last port.
+- Builder: Modbus RTU FC 01–06, 0F, 10, 17 and raw function codes from an auto-generated form, with
+  a live hex preview (hover a byte to see its field), timeout/retries, exception names and a
+  decoded register table (u16/i16/u32/i32/f32/f64, all word orders).
 - **Demo port** (no hardware): loopback, or a scripted Modbus RTU slave.
 
 ## Browser support

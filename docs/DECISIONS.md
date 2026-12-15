@@ -59,3 +59,35 @@ Choices made where the spec was open, newest last.
   (cosine on 1) for the phase 6 plot demo. It is reused later as the slave simulator (phase 8).
 - **Extras beyond the spec:** a "Send BREAK" control in the terminal (exercises `setBreak`), and a
   `MockTransport.simulateUnplug()/simulateLineError()` hook used by tests.
+
+## Phase 2
+
+- **Field spans come from `parse`, not `build`.** The same code highlights the request being built,
+  a received response, and (phase 5) sniffed frames in the inspector.
+- **One schema for all function codes.** `fc` is an integer with `x-options` plus "Other / custom…";
+  other inputs appear through `x-showWhen`. FC 0F/10/17 take the quantity from the length of the
+  value list, so the byte count can't be wrong by accident; use "Allow out-of-spec values" or a raw
+  frame to send deliberately broken requests.
+- **"Allow out-of-spec values"** (default off) lifts the Modbus limits so users can test how devices
+  reject them (e.g. 200 registers). Not in the original spec; without it the tool couldn't provoke
+  exception 03 for an oversized count.
+- **Response length is determined from the frame** (byte count / fixed sizes) so a response ends as
+  soon as it is complete; unknown function codes fall back to a silence gap. Late bytes of a
+  _previous_ timed-out attempt are not distinguished from the next response (same as any simple master).
+- **TX echo** (adapters that receive their own transmission) is _not_ auto-detected: FC05/06 responses
+  are identical to their requests, so auto-detection would be ambiguous. A "Strip TX echo" checkbox
+  drops the echo, including one that arrives split across chunks.
+- **Timeout** starts when the write was handed off and is extended by the request's wire time
+  (`bytes × character time`), so slow baud rates don't time out while still transmitting.
+  Retries happen on timeout, CRC error and unexpected frames, never on a valid exception.
+- **Bus silence:** before every attempt the engine waits for the inter-frame gap since the last
+  byte seen in either direction. Broadcasts (slave 0) are not awaited but hold the queue for 100 ms.
+- **Request queue** (`src/app/requestQueue.ts`): `runExclusive()` serialises whole request/response
+  transactions across modes. Phase 4's poller will use the same function. Manual sends from the
+  Terminal are single writes and may interleave; they are not request/response transactions.
+- **Data types** (`src/decode/dataTypes.ts`) already cover u16/i16/u32/i32/f32/f64 with all four word
+  orders (and encoding, tested by round trip). Phase 4 adds bitfield/ascii and scale/offset on top.
+- **Address display:** zero-based protocol address plus the classic Modicon number (40001-style,
+  6 digits above 9999) for the table the function reads.
+- **Builder state** (`src/modes/builder/state.svelte.ts`) is module-level, so form contents and the
+  last result survive switching modes.
