@@ -1,3 +1,4 @@
+import { bacnetMstp } from './bacnet';
 import { dnp3 } from './dnp3';
 import { modbusAscii } from './modbusAscii';
 import { modbusRtu } from './modbusRtu';
@@ -29,3 +30,4 @@ registerProtocol(modbusAscii);
 registerProtocol(pelcoD);
 registerProtocol(pelcoP);
 registerProtocol(dnp3);
+registerProtocol(bacnetMstp);

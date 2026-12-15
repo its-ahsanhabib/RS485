@@ -427,3 +427,27 @@ Choices made where the spec was open, newest last.
   CRC-16/DNP vectors are external checks; the rest is written from the standard and cross-checked by
   round trips, so a real capture from an outstation is still the best next test.
 - **Tests:** 579 (was 561).
+
+## Phase 11: BACnet MS/TP
+
+- **Frame layer** (`src/protocols/bacnet/mstp.ts`): `55 FF type dest src len(2) hdrCRC [data dataCRC]`, all
+  eight standard frame types. Frames are found by the preamble, the header CRC and the length field (a bad
+  header CRC resynchronises; a bad data CRC keeps the frame, marked BAD). The optional trailing 0xFF pad
+  byte is not absorbed: it shows up as a one-byte BAD frame.
+- **Above the frame** (`apdu.ts`): NPDU (routing fields, network messages), APDU types, tag reader, and
+  precise decoding of Who-Is, I-Am, ReadProperty (+ACK) and WriteProperty, with object-type and property
+  names; other services are shown as their raw tags. Not decoded: segmentation reassembly, ReadPropertyMultiple
+  values, COV details.
+- **Builder:** Token, Poll For Master, Reply To Poll, Test Request, Who-Is (all / range), I-Am, ReadProperty,
+  WriteProperty (real or enumerated, with priority), custom NPDU+APDU hex.
+- **Sniffer:** token traffic is shown (it is most of a real bus); poll-for-master, test and
+  data-expecting-reply frames pair with their answers (type 7 Reply Postponed counts).
+- **Experimental node** (`Demo: BACnet MS/TP node`, MAC 5, device 1001): not a token-passing master. It
+  only does what a node may do without the token: Reply To Poll For Master, Test Response, and
+  ReadProperty (a Device object and Analog Value 1). A Who-Is is answered with an I-Am when the token is
+  next passed to it, which it then hands straight back.
+- **Verification:** the header CRC is checked against the published header `06 7F 02 00 1D` → `90`, and
+  Who-Is, I-Am and ReadProperty (+ACK) byte strings from the standard's encodings decode and re-encode
+  exactly. I could not get the standard's own Annex G example frames, so the data CRC rests on the
+  IBM-SDLC check value and residue (phase 9). A capture from a real MS/TP network is still the final test.
+- **Tests:** 599 (was 579).

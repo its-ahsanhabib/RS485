@@ -52,6 +52,7 @@
           <option value="modbus">Demo: Modbus slave</option>
           <option value="modbus-ascii">Demo: Modbus ASCII slave</option>
           <option value="dnp3">Demo: DNP3 outstation</option>
+          <option value="bacnet">Demo: BACnet MS/TP node</option>
           <option value="master">Demo: a master polling you (Simulator)</option>
           <option value="loopback">Demo: loopback</option>
           <option value="bus">Demo: bus traffic (Sniffer)</option>

@@ -35,7 +35,7 @@ Each phase ends with passing tests, a browser check, updated docs and a commit, 
 - **Done when:** published example frames and captures decode exactly, and a poll round-trips against a
   mock outstation.
 
-## Phase 11: BACnet MS/TP
+## Phase 11: BACnet MS/TP (done)
 
 - **Frames:** preamble `55 FF`, type, destination, source, length, header CRC-8, data CRC-16, with all
   frame types (token, poll-for-master, data expecting reply, and so on).

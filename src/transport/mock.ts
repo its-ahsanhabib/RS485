@@ -1,5 +1,6 @@
 import { Emitter } from '../util/emitter';
 import { ModbusSlaveSim } from './modbusSlaveSim';
+import { BacnetNode } from './bacnetNode';
 import { Dnp3Outstation } from './dnp3Outstation';
 import { BusTraffic, DemoMaster, type BusTrafficOptions } from './busTraffic';
 import {
@@ -12,7 +13,8 @@ import { DelimiterFramer } from '../framing/delimiterFramer';
 import type { RxChunk, Transport, TransportCloseInfo } from './transport';
 import type { BusSettings } from './types';
 
-export type MockMode = 'loopback' | 'modbus' | 'modbus-ascii' | 'bus' | 'master' | 'dnp3';
+export type MockMode =
+  'loopback' | 'modbus' | 'modbus-ascii' | 'bus' | 'master' | 'dnp3' | 'bacnet';
 
 export interface MockOptions {
   mode?: MockMode;
@@ -32,6 +34,7 @@ export interface MockOptions {
  * - `modbus`: a scripted Modbus RTU slave answers requests.
  * - `modbus-ascii`: the same slave, speaking Modbus ASCII (`:` … LRC CR LF).
  * - `dnp3`: a DNP3 outstation (address 10) answers polls.
+ * - `bacnet`: an experimental MS/TP node (MAC 5, device 1001) answers polls and ReadProperty.
  * - `master`: a pretend master polls whoever listens (to try the Simulator); what we write is recorded.
  * - `bus`: a master and two slaves talk to each other on their own (for trying the Sniffer).
  */
@@ -58,6 +61,7 @@ export class MockTransport implements Transport {
   private trafficOpts: MockOptions['traffic'];
   private asciiFramer: DelimiterFramer | null = null;
   private readonly outstation = new Dnp3Outstation();
+  private readonly bacnet = new BacnetNode();
 
   constructor(opts: MockOptions = {}) {
     this.mode = opts.mode ?? 'loopback';
@@ -77,9 +81,11 @@ export class MockTransport implements Transport {
           ? 'Demo (Modbus ASCII slave)'
           : this.mode === 'dnp3'
             ? 'Demo (DNP3 outstation)'
-            : this.mode === 'master'
-              ? 'Demo (master polling you)'
-              : 'Demo (bus traffic)';
+            : this.mode === 'bacnet'
+              ? 'Demo (BACnet MS/TP node)'
+              : this.mode === 'master'
+                ? 'Demo (master polling you)'
+                : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -129,6 +135,11 @@ export class MockTransport implements Transport {
         },
       });
       this.asciiFramer.push(copy);
+      return;
+    }
+    if (this.mode === 'bacnet') {
+      const answer = this.bacnet.handle(copy);
+      if (answer) this.inject(answer);
       return;
     }
     if (this.mode === 'dnp3') {
