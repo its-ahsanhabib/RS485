@@ -479,3 +479,31 @@ Choices made where the spec was open, newest last.
   reserved built-in ids (my script edit silently missed the reflowed list), so a custom protocol could have
   taken it. Now covered by a test.
 - **Tests:** 618 (was 599).
+
+## Phase 13: DMX512 hardening
+
+- **Second BREAK method, the baud-rate trick** (`src/modes/dmx/breakMethods.ts`): reopen the port at a low baud rate
+  (9600–115200, chosen from the BREAK length; 90 kbaud gives 100 µs), send one `0x00` (its start bit and eight
+  zero bits are the BREAK, its stop bit the mark-after-break), reopen at 250 kbaud 8N2 and send the packet.
+  Web Serial cannot change the baud rate of an open port, so `SerialTransport.reconfigure()` closes and reopens
+  it (the listeners stay; the DMX settings are restored even if the 0x00 write fails). Each packet therefore costs
+  two reopenings: the sender caps this method at **20 Hz**. Whether the byte has left the adapter's FIFO when the
+  port closes is adapter-dependent, which is why it is the fallback and not the default. The method is a
+  per-session choice in the DMX page and is saved with the scene.
+- **Receive monitor** (`receiver.ts`, `DmxMonitor.svelte`): Web Serial reports a BREAK as a `BreakError`; the
+  transport already passed line errors on, so the connection layer now also publishes them (`onLineError`) and
+  no longer toasts BreakErrors while a monitor listens. `DmxReceiver` cuts packets at each BREAK, tracks rate,
+  slot count, start code and non-zero start codes, ignores bytes before the first BREAK, and reports 512-slot
+  overruns. An adapter that never reports BREAKs shows bytes but zero packets, and the page says so. Not
+  verified on real hardware: whether a given adapter delivers a stray 0x00 with the BREAK is unknown.
+  The monitor and the sender exclude each other (a half-duplex line would hear itself).
+- **Demo port** `Demo: DMX512 source`: 25 packets a second of 24 slots, each preceded by a BreakError, so the monitor
+  can be tried without hardware.
+- **Scenes, chases, fixtures** (`show.ts`, `DmxShow.svelte`): scenes are named snapshots of all 512 levels, recalled
+  with a crossfade (or jump). A chase is ordered steps of scene + fade + hold, looping or once; the engine
+  (`chaseFrame`) is a pure function of elapsed time, and later loops fade the first step from the last scene.
+  Fixture presets (dimmer, RGB, RGBW, dimmer + RGB, 8-channel moving head) are patched at the next free
+  address, get named sliders and a colour swatch, and overlaps or channels past 512 are flagged. Saved in
+  the browser (`dmxShow` setting) through `sanitizeShow`, which repairs damaged data. They are **not** part of
+  the rs485kit export yet: that would need a format v3 and a migration, so it is left until it is asked for.
+- **Tests:** 25 new DMX tests (+ store tests), 647 in all (was 618).

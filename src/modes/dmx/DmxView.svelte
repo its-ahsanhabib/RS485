@@ -4,6 +4,8 @@
   import { app } from '../../app/state.svelte';
   import { DMX_CHANNELS } from '../../protocols/dmx';
   import { toast } from '../../ui/toasts.svelte';
+  import DmxMonitor from './DmxMonitor.svelte';
+  import DmxShow from './DmxShow.svelte';
   import {
     applyDmxBus,
     applySettings,
@@ -94,9 +96,11 @@
 
   <p class="note">
     Transmit-only. A DMX packet needs a BREAK, which is made by holding the serial line low through
-    the port's control signals. <strong>Many USB-RS485 adapters and drivers can't do this</strong> (or
-    time it poorly); if your fixtures stay dark, that is the likely reason, not the sliders. You need
-    250000 baud, 8 data bits, no parity, 2 stop bits.
+    the port's control signals. <strong>Many USB-RS485 adapters and drivers can't do this</strong>
+    (or time it poorly), so there is a second method, <em>baud-rate trick</em>, that sends a 0x00 at
+    a lower baud rate and reopens the port every packet (slower, at most 20 Hz). If your fixtures
+    stay dark, try the other BREAK method before suspecting the sliders. You need 250000 baud, 8
+    data bits, no parity, 2 stop bits.
   </p>
 
   {#if !bus}
@@ -141,6 +145,15 @@
         bind:value={dmx.hz}
         onchange={setup}
       /> Hz
+    </label>
+    <label
+      title="Signal: hold the line low with the port's BREAK control. Baud: send a 0x00 at a lower baud rate (for adapters that cannot do the first; slower, capped at 20 Hz)"
+    >
+      BREAK by
+      <select bind:value={dmx.breakMethod} onchange={setup} aria-label="BREAK method">
+        <option value="signal">control signal</option>
+        <option value="baud">baud-rate trick</option>
+      </select>
     </label>
     <label>
       BREAK
@@ -248,6 +261,9 @@
       All 512 channels, 32 per row: brighter = higher value. Click a row to open its page.
     </p>
   </div>
+
+  <DmxShow />
+  <DmxMonitor />
 </section>
 
 <style>

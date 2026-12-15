@@ -55,7 +55,7 @@ Each phase ends with passing tests, a browser check, updated docs and a commit, 
   otherwise quiet network. GSD file parsing could come later.
 - **Done when:** published telegram examples and sample captures decode correctly.
 
-## Phase 13: DMX512 hardening
+## Phase 13: DMX512 hardening (done)
 
 - **A better BREAK.** Today it uses `setSignals`. Add a fallback that briefly switches the baud rate (a
   zero byte at ~90 kbaud makes a BREAK), at a lower refresh rate.

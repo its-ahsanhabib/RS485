@@ -15,7 +15,15 @@ import type { RxChunk, Transport, TransportCloseInfo } from './transport';
 import type { BusSettings } from './types';
 
 export type MockMode =
-  'loopback' | 'modbus' | 'modbus-ascii' | 'bus' | 'master' | 'dnp3' | 'bacnet' | 'profibus';
+  | 'loopback'
+  | 'modbus'
+  | 'modbus-ascii'
+  | 'bus'
+  | 'master'
+  | 'dnp3'
+  | 'bacnet'
+  | 'profibus'
+  | 'dmx';
 
 export interface MockOptions {
   mode?: MockMode;
@@ -37,6 +45,7 @@ export interface MockOptions {
  * - `dnp3`: a DNP3 outstation (address 10) answers polls.
  * - `bacnet`: an experimental MS/TP node (MAC 5, device 1001) answers polls and ReadProperty.
  * - `profibus`: a PROFIBUS DP slave (address 3) that walks diagnosis, parameters, configuration and data exchange.
+ * - `dmx`: a DMX512 source: 25 packets a second of 24 slots, each announced by a BreakError (for the receive monitor).
  * - `master`: a pretend master polls whoever listens (to try the Simulator); what we write is recorded.
  * - `bus`: a master and two slaves talk to each other on their own (for trying the Sniffer).
  */
@@ -49,6 +58,15 @@ export class MockTransport implements Transport {
   /** Break durations requested. */
   readonly breaks: number[] = [];
   bus: BusSettings | null = null;
+  /** Settings passed to `reconfigure`, in order. */
+  readonly reconfigs: BusSettings[] = [];
+  /** Everything that happened to the line, in order: `break`, `write`, `reconfigure` (for ordering tests). */
+  readonly log: Array<{
+    op: 'break' | 'write' | 'reconfigure';
+    ms?: number;
+    bus?: BusSettings;
+    bytes?: Uint8Array;
+  }> = [];
 
   private dataE = new Emitter<RxChunk>();
   private closeE = new Emitter<TransportCloseInfo>();
@@ -65,6 +83,7 @@ export class MockTransport implements Transport {
   private readonly outstation = new Dnp3Outstation();
   private readonly bacnet = new BacnetNode();
   private readonly profibus = new ProfibusSlave();
+  private dmxTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(opts: MockOptions = {}) {
     this.mode = opts.mode ?? 'loopback';
@@ -88,9 +107,11 @@ export class MockTransport implements Transport {
               ? 'Demo (BACnet MS/TP node)'
               : this.mode === 'profibus'
                 ? 'Demo (PROFIBUS DP slave)'
-                : this.mode === 'master'
-                  ? 'Demo (master polling you)'
-                  : 'Demo (bus traffic)';
+                : this.mode === 'dmx'
+                  ? 'Demo (DMX512 source)'
+                  : this.mode === 'master'
+                    ? 'Demo (master polling you)'
+                    : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -100,6 +121,17 @@ export class MockTransport implements Transport {
     if (this.opened) throw new Error('Port is already open');
     this.bus = { ...bus };
     this.opened = true;
+    if (this.mode === 'dmx') {
+      let n = 0;
+      this.dmxTimer = setInterval(() => {
+        if (!this.opened) return;
+        n++;
+        const frame = new Uint8Array(25);
+        for (let i = 1; i <= 24; i++) frame[i] = i <= 3 ? (n * 5 * i) & 0xff : i === 4 ? 255 : 0; // 1–3 run, 4 full
+        this.simulateBreak();
+        this.dataE.emit({ bytes: frame, t: this.now() });
+      }, 40);
+    }
     if (this.mode === 'master') {
       this.master = new DemoMaster((bytes) => {
         if (this.opened) this.dataE.emit({ bytes, t: this.now() });
@@ -127,7 +159,8 @@ export class MockTransport implements Transport {
     if (!this.opened) throw new Error('Port is not open');
     const copy = bytes.slice();
     this.written.push(copy);
-    if (this.mode === 'bus' || this.mode === 'master') return; // independent of what we write (it is recorded above)
+    this.log.push({ op: 'write', bytes: copy });
+    if (this.mode === 'bus' || this.mode === 'master' || this.mode === 'dmx') return; // independent of what we write (it is recorded above)
     if (this.mode === 'modbus-ascii') {
       // writes may split a frame anywhere: assemble lines before answering
       this.asciiFramer ??= new DelimiterFramer({
@@ -164,6 +197,21 @@ export class MockTransport implements Transport {
   async setBreak(ms: number): Promise<void> {
     if (!this.opened) throw new Error('Port is not open');
     this.breaks.push(ms);
+    this.log.push({ op: 'break', ms });
+  }
+
+  async reconfigure(bus: BusSettings): Promise<void> {
+    if (!this.opened) throw new Error('Port is not open');
+    this.bus = { ...bus };
+    this.reconfigs.push({ ...bus });
+    this.log.push({ op: 'reconfigure', bus: { ...bus } });
+  }
+
+  /** Test hook: the receiver saw a BREAK (what Web Serial reports as a `BreakError`). */
+  simulateBreak(): void {
+    const e = new Error('Break received');
+    e.name = 'BreakError';
+    this.errorE.emit(e);
   }
 
   /** Make bytes appear on the receive side after the configured latency. */
@@ -201,6 +249,8 @@ export class MockTransport implements Transport {
 
   private teardown(info: TransportCloseInfo): void {
     this.opened = false;
+    if (this.dmxTimer) clearInterval(this.dmxTimer);
+    this.dmxTimer = null;
     this.traffic?.stop();
     this.traffic = null;
     this.master?.stop();

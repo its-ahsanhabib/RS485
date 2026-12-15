@@ -1,4 +1,6 @@
 import { app } from './state.svelte';
+import { sendDmxPacket } from '../modes/dmx/breakMethods';
+import { DMX_BUS, type BreakMethod } from '../protocols/dmx';
 import { Emitter } from '../util/emitter';
 import { MockTransport, type MockMode } from '../transport/mock';
 import {
@@ -25,8 +27,12 @@ export interface BusNotice {
 }
 
 const events = new Emitter<BusEvent>();
+/** Recoverable line errors (`BreakError`, framing, parity, overrun) as Web Serial reports them. */
+const lineErrors = new Emitter<{ name: string; message: string; t: number }>();
 const notices = new Emitter<BusNotice>();
 export const onBusEvent = (cb: (e: BusEvent) => void) => events.on(cb);
+export const onLineError = (cb: (e: { name: string; message: string; t: number }) => void) =>
+  lineErrors.on(cb);
 export const onNotice = (cb: (n: BusNotice) => void) => notices.on(cb);
 
 let transport: Transport | null = null;
@@ -59,7 +65,12 @@ async function attach(next: Transport): Promise<boolean> {
   transport = next;
   teardown = [
     next.onData((c) => events.emit({ dir: 'rx', bytes: c.bytes, t: c.t })),
-    next.onError((e) => notify('error', `Line error: ${e.message}`)),
+    next.onError((e) => {
+      lineErrors.emit({ name: e.name, message: e.message, t: performance.now() });
+      // A BREAK is normal on a DMX line: don't toast it while something is listening for it
+      if (e.name === 'BreakError' && lineErrors.size > 0) return;
+      notify('error', `Line error: ${e.message}`);
+    }),
     next.onClose((info) => {
       if (transport !== next) return;
       cleanup();
@@ -199,5 +210,21 @@ export function sendBreak(ms: number, opts: { silent?: boolean } = {}): Promise<
   return queued(async (t) => {
     if (!opts.silent) notify('info', `BREAK ${ms} ms`);
     await t.setBreak(ms);
+  });
+}
+
+/** One DMX packet with its BREAK, by either method, as one unit on the write queue. */
+export function sendDmxPacketNow(
+  method: BreakMethod,
+  breakMs: number,
+  frame: Uint8Array,
+): Promise<void> {
+  return queued(async (t) => {
+    try {
+      await sendDmxPacket(t, method, breakMs, frame, { ...DMX_BUS });
+    } catch (e) {
+      notify('error', `DMX packet failed: ${msg(e)}`);
+      throw e;
+    }
   });
 }

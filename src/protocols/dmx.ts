@@ -15,6 +15,20 @@ export const DMX_CHAR_MS = (11 / 250_000) * 1000; // 0.044 ms
 /** Default BREAK length. The standard asks for ≥ 88 µs; browsers can't time less than ~1 ms anyway. */
 export const DEFAULT_BREAK_MS = 1;
 
+/** How the BREAK is made. `signal`: hold the line low with the control signals. `baud`: send a 0x00 at a low baud rate. */
+export type BreakMethod = 'signal' | 'baud';
+
+/** A 0x00 byte (8N1) at this baud rate holds the line low for start + 8 bits ≈ 100 µs, then 1 stop bit of mark (≈ 11 µs MAB). */
+export const BAUD_BREAK_BAUD = 90_000;
+/** Closing and reopening the port for each packet is slow; stay well below what the line could carry. */
+export const BAUD_BREAK_MAX_HZ = 20;
+
+/** Line settings and low time for the baud-rate BREAK. */
+export function baudBreakSettings(breakUs = 100): { bus: BusSettings; lowUs: number } {
+  const baud = Math.max(9_600, Math.min(115_200, Math.round((9 / breakUs) * 1_000_000)));
+  return { bus: { ...DMX_BUS, baudRate: baud, stopBits: 1 }, lowUs: (9 / baud) * 1_000_000 };
+}
+
 export const isDmxBus = (bus: BusSettings): boolean =>
   bus.baudRate === DMX_BUS.baudRate &&
   bus.dataBits === 8 &&
@@ -35,8 +49,13 @@ export function frameTimeMs(slots: number, breakMs = DEFAULT_BREAK_MS): number {
 }
 
 /** Fastest refresh rate the line allows for this many slots. */
-export function maxRefreshHz(slots: number, breakMs = DEFAULT_BREAK_MS): number {
-  return 1000 / frameTimeMs(slots, breakMs);
+export function maxRefreshHz(
+  slots: number,
+  breakMs = DEFAULT_BREAK_MS,
+  method: BreakMethod = 'signal',
+): number {
+  const line = 1000 / frameTimeMs(slots, breakMs);
+  return method === 'baud' ? Math.min(line, BAUD_BREAK_MAX_HZ) : line;
 }
 
 export interface DmxDeps {
@@ -47,7 +66,7 @@ export interface DmxDeps {
    * Send BREAK and the packet as one unit (so nothing else can slip in between them). When absent
    * the sender calls `sendBreak` then `send`.
    */
-  sendPacket?(breakMs: number, frame: Uint8Array): Promise<void>;
+  sendPacket?(breakMs: number, frame: Uint8Array, method: BreakMethod): Promise<void>;
   now(): number;
   /** Resolves after `ms`; must resolve (not reject) when `signal` aborts. */
   sleep(ms: number, signal: AbortSignal): Promise<void>;
@@ -59,6 +78,8 @@ export interface DmxOptions {
   /** Requested refresh rate; capped to what the line allows. */
   hz: number;
   breakMs: number;
+  /** Default `signal`. */
+  breakMethod?: BreakMethod;
 }
 
 export interface DmxHandlers {
@@ -95,7 +116,10 @@ export class DmxSender {
   }
   /** The rate actually used (the request, capped). */
   get effectiveHz(): number {
-    return Math.min(Math.max(0.1, this.opts.hz), maxRefreshHz(this.opts.slots, this.opts.breakMs));
+    return Math.min(
+      Math.max(0.1, this.opts.hz),
+      maxRefreshHz(this.opts.slots, this.opts.breakMs, this.opts.breakMethod),
+    );
   }
 
   start(): void {
@@ -117,7 +141,9 @@ export class DmxSender {
       const t0 = this.deps.now();
       try {
         const frame = buildDmxFrame(this.values(), this.opts.slots);
-        if (this.deps.sendPacket) await this.deps.sendPacket(this.opts.breakMs, frame);
+        const method = this.opts.breakMethod ?? 'signal';
+        if (this.deps.sendPacket) await this.deps.sendPacket(this.opts.breakMs, frame, method);
+        else if (method === 'baud') throw new Error('The baud-rate BREAK is not available here');
         else {
           await this.deps.sendBreak(this.opts.breakMs);
           if (signal.aborted) return;

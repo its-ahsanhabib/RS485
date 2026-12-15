@@ -124,6 +124,29 @@ export class SerialTransport implements Transport {
     });
   }
 
+  /**
+   * Web Serial cannot change the baud rate of an open port, so this closes and reopens it. Queued
+   * writes finish first (`close()` waits for them). The reader is restarted; subscribers see nothing.
+   */
+  reconfigure(bus: BusSettings): Promise<void> {
+    return this.enqueue(async () => {
+      if (!this.opened) throw new Error('Port is not open');
+      this.keepReading = false;
+      await this.stopReading();
+      await this.port.close();
+      await this.port.open({
+        baudRate: bus.baudRate,
+        dataBits: bus.dataBits,
+        parity: bus.parity,
+        stopBits: bus.stopBits,
+        flowControl: 'none',
+        bufferSize: READ_BUFFER_SIZE,
+      });
+      this.keepReading = true;
+      this.readLoopDone = this.readLoop();
+    });
+  }
+
   onData(cb: (chunk: RxChunk) => void): () => void {
     return this.dataE.on(cb);
   }

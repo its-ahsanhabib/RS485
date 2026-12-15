@@ -24,6 +24,11 @@ export interface Transport {
   write(bytes: Uint8Array): Promise<void>;
   /** Hold the line in BREAK for `ms` milliseconds (ordered with writes). */
   setBreak(ms: number): Promise<void>;
+  /**
+   * Change the line settings of an open port (a close and reopen underneath; the listeners stay).
+   * Optional: used for the baud-rate BREAK trick. Ordered with writes, which are sent first.
+   */
+  reconfigure?(bus: BusSettings): Promise<void>;
   onData(cb: (chunk: RxChunk) => void): () => void;
   onClose(cb: (info: TransportCloseInfo) => void): () => void;
   /** Recoverable errors (framing, parity, overrun). The port stays open. */
