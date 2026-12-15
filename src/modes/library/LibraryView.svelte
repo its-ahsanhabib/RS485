@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tabs from '../../ui/Tabs.svelte';
   import { onDestroy } from 'svelte';
   import { getDb } from '../../store/db';
   import { liveQueryState } from '../../store/live.svelte';
@@ -131,19 +132,12 @@
   <StoragePanel />
   <p class="hint">Drop a <code>.json</code> export anywhere on this page to import it.</p>
 
-  <div class="tabs" role="tablist">
-    {#each TABS as [id, label] (id)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === id}
-        class:active={tab === id}
-        onclick={() => (tab = id)}
-      >
-        {label} <span class="count">{counts.value[id]}</span>
-      </button>
-    {/each}
-  </div>
+  <Tabs
+    label="Library sections"
+    value={tab}
+    onchange={(v) => (tab = v)}
+    items={TABS.map(([value, label]) => ({ value, label: `${label} (${counts.value[value]})` }))}
+  />
 
   <div role="tabpanel">
     {#if tab === 'packets'}
@@ -200,29 +194,6 @@
     margin: 0;
     color: var(--muted);
     font-size: 0.85em;
-  }
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .tabs button {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    border-bottom-color: transparent;
-    background: transparent;
-  }
-  .tabs button.active {
-    background: var(--panel);
-    border-color: var(--border);
-    border-bottom-color: var(--panel);
-    color: var(--accent);
-    font-weight: 600;
-    margin-bottom: -1px;
-  }
-  .count {
-    color: var(--muted);
-    font-weight: 400;
   }
   .drop {
     position: absolute;

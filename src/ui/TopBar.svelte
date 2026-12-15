@@ -5,6 +5,7 @@
   import { connectDemo, connectSerial, disconnect, reconnectLast } from '../app/connection';
   import type { MockMode } from '../transport/mock';
   import PortSettings from './PortSettings.svelte';
+  import Icon from './Icon.svelte';
 
   let demoMode = $state<MockMode>('modbus');
 
@@ -28,7 +29,7 @@
 
   <div class="port">
     {#if connected}
-      <button onclick={() => void disconnect()}>Disconnect</button>
+      <button onclick={() => void disconnect()}><Icon name="link_off" /> Disconnect</button>
     {:else}
       <button
         class="primary"
@@ -36,7 +37,7 @@
         title={app.support.supported ? 'Select a serial port' : (app.support.reason ?? '')}
         onclick={() => void connectSerial()}
       >
-        Connect
+        <Icon name="usb" /> Connect
       </button>
       {#if app.port.remembered}
         <button
@@ -44,7 +45,7 @@
           onclick={() => void reconnectLast()}
           title="Reopen the last used port"
         >
-          Reconnect {app.port.remembered}
+          <Icon name="refresh" /> Reconnect {app.port.remembered}
         </button>
       {/if}
       <span class="demo">
@@ -59,7 +60,9 @@
           <option value="loopback">Demo: loopback</option>
           <option value="bus">Demo: bus traffic (Sniffer)</option>
         </select>
-        <button disabled={busy} onclick={() => void connectDemo(demoMode)}>Open demo</button>
+        <button disabled={busy} onclick={() => void connectDemo(demoMode)}
+          ><Icon name="science" /> Open demo</button
+        >
       </span>
     {/if}
     <span class="status {app.port.status}" aria-live="polite">
@@ -76,14 +79,21 @@
       title="Theme: {app.theme === 'system' ? 'follow the system' : app.theme}. Click to change."
       aria-label="Theme: {app.theme === 'system' ? 'automatic' : app.theme}. Click to change."
     >
-      Theme: {app.theme === 'system' ? 'Auto' : app.theme === 'light' ? 'Light' : 'Dark'}
+      <Icon
+        name={app.theme === 'system'
+          ? 'contrast'
+          : app.theme === 'light'
+            ? 'light_mode'
+            : 'dark_mode'}
+      />
+      {app.theme === 'system' ? 'Auto' : app.theme === 'light' ? 'Light' : 'Dark'}
     </button>
     <button
       type="button"
       class="icon"
       onclick={() => (shortcutsUi.open = true)}
       title="Keyboard shortcuts (?)"
-      aria-label="Keyboard shortcuts">⌨</button
+      aria-label="Keyboard shortcuts"><Icon name="keyboard" /></button
     >
     <span class="bus-label mono" title="Current bus settings">{busLabel(app.bus)}</span>
   </span>

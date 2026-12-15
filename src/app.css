@@ -95,6 +95,19 @@ button {
   border-radius: var(--radius);
   padding: 0.35rem 0.75rem;
   cursor: pointer;
+  /* a button may hold an <Icon> and text: they sit on one line with a gap */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    transform 0.05s;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 button:hover:not(:disabled) {
@@ -104,6 +117,15 @@ button:hover:not(:disabled) {
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+button.danger:hover:not(:disabled) {
+  border-color: var(--err);
+  color: var(--err);
+}
+
+button.icon-only {
+  padding: 0.35rem;
 }
 
 button.primary {

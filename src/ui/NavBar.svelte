@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, persistUi } from '../app/state.svelte';
-  import { MODES, MODE_LABELS, type ModeId } from '../app/uiSettings';
+  import { MODES, MODE_ICONS, MODE_LABELS, type ModeId } from '../app/uiSettings';
+  import Icon from './Icon.svelte';
 
   function select(m: ModeId) {
     app.mode = m;
@@ -15,7 +16,8 @@
       aria-current={app.mode === m ? 'page' : undefined}
       onclick={() => select(m)}
     >
-      {MODE_LABELS[m]}
+      <Icon name={MODE_ICONS[m]} size={20} />
+      <span>{MODE_LABELS[m]}</span>
     </button>
   {/each}
 </nav>
@@ -31,6 +33,8 @@
     min-width: 9rem;
   }
   button {
+    justify-content: flex-start;
+    padding: 0.5rem 0.75rem;
     text-align: left;
     background: transparent;
     border-color: transparent;

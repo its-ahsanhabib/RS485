@@ -23,6 +23,8 @@
   } from '../../decode/dataTypes';
   import type { RegisterTableName } from '../../decode/registerMap';
   import SchemaForm from '../../ui/SchemaForm.svelte';
+  import Icon from '../../ui/Icon.svelte';
+  import Tabs from '../../ui/Tabs.svelte';
   import HexView from '../../ui/HexView.svelte';
   import RegisterTable from './RegisterTable.svelte';
   import BitTable from './BitTable.svelte';
@@ -188,17 +190,13 @@
 <section class="builder">
   <div class="head">
     <h2>{plugin.label} builder</h2>
-    <label class="proto">
-      Protocol
-      <select
-        value={builder.protocolId}
-        onchange={(e) => switchProtocol(e.currentTarget.value)}
-        aria-label="Protocol"
-      >
-        {#each protocols as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
-      </select>
-    </label>
   </div>
+  <Tabs
+    label="Protocol"
+    value={builder.protocolId}
+    onchange={switchProtocol}
+    items={protocols.map((p) => ({ value: p.id, label: p.label }))}
+  />
 
   <div class="card">
     <SchemaForm {schema} bind:raw={builder.raw} visible={coerced.visible} {errors} />
@@ -258,9 +256,11 @@
         <span class="muted" aria-live="polite"
           >Attempt {builder.attempt} of {builder.attempts}…</span
         >
-        <button onclick={cancel}>Cancel</button>
+        <button onclick={cancel}><Icon name="cancel" /> Cancel</button>
       {/if}
-      <button class="primary" disabled={!canSend} onclick={() => void send()}>Send</button>
+      <button class="primary" disabled={!canSend} onclick={() => void send()}>
+        <Icon name="send" /> Send
+      </button>
     </div>
     {#if !connected}
       <p class="muted hint">Connect a port or open a Demo port (top bar) to send.</p>
@@ -283,15 +283,17 @@
       </label>
       {#if builder.editingId}
         <button class="primary" disabled={!built.bytes} onclick={() => void savePacket(false)}>
-          Update packet
+          <Icon name="save" /> Update packet
         </button>
-        <button disabled={!built.bytes} onclick={() => void savePacket(true)}>Save as new</button>
-        <button onclick={() => ((builder.editingId = null), (builder.packetName = ''))}
-          >Detach</button
-        >
+        <button disabled={!built.bytes} onclick={() => void savePacket(true)}>
+          <Icon name="save_as" /> Save as new
+        </button>
+        <button onclick={() => ((builder.editingId = null), (builder.packetName = ''))}>
+          <Icon name="link_off" /> Detach
+        </button>
       {:else}
         <button class="primary" disabled={!built.bytes} onclick={() => void savePacket(true)}>
-          Save to library
+          <Icon name="bookmark_add" /> Save to library
         </button>
       {/if}
     </div>
@@ -397,12 +399,6 @@
     gap: 1rem;
     align-items: center;
     flex-wrap: wrap;
-  }
-  .proto {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-    color: var(--muted);
   }
   .fieldlist {
     display: grid;

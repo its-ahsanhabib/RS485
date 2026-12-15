@@ -37,6 +37,21 @@ export const MODE_LABELS: Record<ModeId, string> = {
   help: 'Help',
 };
 
+import type { IconName } from '../ui/icons';
+
+/** Sidebar icon of each page. */
+export const MODE_ICONS: Record<ModeId, IconName> = {
+  terminal: 'terminal',
+  builder: 'build',
+  poller: 'sync_alt',
+  sniffer: 'troubleshoot',
+  plot: 'show_chart',
+  simulator: 'memory',
+  dmx: 'bolt',
+  library: 'folder_open',
+  help: 'help',
+};
+
 const KEY = 'rs485kit.ui.v1';
 
 export interface KeyValueStorage {

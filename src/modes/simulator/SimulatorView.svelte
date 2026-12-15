@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Tabs from '../../ui/Tabs.svelte';
   import { onMount } from 'svelte';
   import { app } from '../../app/state.svelte';
   import { setShortcuts } from '../../app/shortcuts';
@@ -197,17 +198,12 @@
   </div>
 
   <div class="card">
-    <div class="tabs" role="tablist" aria-label="Register table">
-      {#each TABLES as [id, label] (id)}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={simUi.table === id}
-          class:active={simUi.table === id}
-          onclick={() => (simUi.table = id)}>{label}</button
-        >
-      {/each}
-    </div>
+    <Tabs
+      label="Register table"
+      value={simUi.table}
+      onchange={(v) => (simUi.table = v)}
+      items={TABLES.map(([value, label]) => ({ value, label }))}
+    />
 
     <div class="toolbar">
       <label
@@ -462,27 +458,6 @@
   }
   .counters dd.warn {
     color: var(--warn);
-  }
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .tabs button {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    background: transparent;
-    border-bottom-color: transparent;
-  }
-  .tabs button.active {
-    color: var(--accent);
-    font-weight: 600;
-    border-color: var(--border);
-    border-bottom-color: var(--panel);
-    background: var(--panel);
-    margin-bottom: -1px;
   }
   .toolbar {
     margin-bottom: 0.4rem;
