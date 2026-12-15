@@ -325,15 +325,8 @@ const builderShot = async (name, demoKind, protocolText, setup) => {
   await demo(page, demoKind);
   await nav(page, 'Builder');
   await sleep(300);
-  // protocol dropdown: the select that offers the protocol
-  await page.evaluate((t) => {
-    const sel = [...document.querySelectorAll('select')].find((x) =>
-      [...x.options].some((o) => o.textContent.includes(t)),
-    );
-    const opt = [...sel.options].find((o) => o.textContent.includes(t));
-    sel.value = opt.value;
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-  }, protocolText);
+  // the protocol is a tab above the form
+  await clickText(page, '[role=tab]', protocolText);
   await sleep(300);
   await setup(page);
   await page.click('.send-row .primary');
@@ -341,28 +334,28 @@ const builderShot = async (name, demoKind, protocolText, setup) => {
   await shot(page, name);
   await page.close();
 };
+// options of a field are tabs (chips) inside the field
 const choose = (page, label, optionText) =>
   page.evaluate(
     (l, t) => {
       const field = [...document.querySelectorAll('.form label, .schema-form .field')].find((n) =>
         n.textContent.trim().startsWith(l),
       );
-      const sel = field.querySelector('select');
-      const opt = [...sel.options].find((o) => o.textContent.includes(t));
-      sel.value = opt.value;
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      const tab = [...field.querySelectorAll('[role=tab]')].find((b) => b.textContent.includes(t));
+      if (!tab) throw new Error(`no option "${t}" in "${l}"`);
+      tab.click();
     },
     label,
     optionText,
   );
-await builderShot('dnp3', 'dnp3', 'DNP3', async () => {});
-await builderShot('bacnet', 'bacnet', 'BACnet', async (page) => {
+await builderShot('dnp3', 'dnp3', 'DNP3 (serial)', async () => {});
+await builderShot('bacnet', 'bacnet', 'BACnet MS/TP', async (page) => {
   await choose(page, 'Message', 'ReadProperty');
   await sleep(200);
   await field(page, 'Destination MAC', 5);
-  await choose(page, 'Property', 'object-name');
+  await field(page, 'Property', 77); // a long list: type the property id (77 = object-name)
 });
-await builderShot('profibus', 'profibus', 'PROFIBUS', async (page) => {
+await builderShot('profibus', 'profibus', 'PROFIBUS DP', async (page) => {
   await choose(page, 'Message', 'Slave diagnosis');
 });
 

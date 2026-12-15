@@ -507,3 +507,19 @@ Choices made where the spec was open, newest last.
   the browser (`dmxShow` setting) through `sanitizeShow`, which repairs damaged data. They are **not** part of
   the rs485kit export yet: that would need a format v3 and a migration, so it is left until it is asked for.
 - **Tests:** 25 new DMX tests (+ store tests), 647 in all (was 618).
+
+## UI refresh (branch `ui-refresh`)
+
+- **Icons:** Material Symbols (outlined, Apache-2.0) from the `@material-symbols/svg-400` dev dependency, imported
+  as raw SVG and drawn inline in the current text colour (`Icon.svelte`). Only the names listed in `src/ui/icons.ts`
+  are bundled (55 icons, about 25 KB before gzip); nothing is fetched at runtime, so the offline and no-network
+  promises hold. Using Google's icon font from their CDN would have broken both. Buttons hold an icon and text
+  (`<Icon name="send" /> Send`); the global button style lays them out on one line.
+- **Tabs** (`Tabs.svelte`): an accessible tab strip or wrapping pill "chips" (roving focus, arrow keys, Home/End).
+  Used for the Builder's protocol, every Builder field with up to 20 fixed options (Modbus function code, DNP3,
+  BACnet and PROFIBUS messages, …), the Simulator and Library sections, and short fixed choices elsewhere
+  (Sniffer protocol, DMX BREAK method, Terminal formats, Poller function, Plot window and Y axis).
+- **Still a dropdown, deliberately:** lists that are data (saved jobs, register maps, captures), the serial port
+  settings, the demo port chooser, and Builder fields with more than 20 options (BACnet object types and
+  properties). The last became a type-ahead text field with suggestions and the resolved name underneath.
+- Toasts have a level icon; sidebar items have icons; the README screenshots were regenerated.

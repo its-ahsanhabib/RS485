@@ -123,5 +123,5 @@ data in the part of the address after `#`, which browsers never send to a server
 
 ## License
 
-MIT. Third-party libraries are MIT, BSD or Apache-2.0 (Svelte, Vite, Dexie, Ajv, uPlot, fflate,
+MIT. Third-party libraries are MIT, BSD or Apache-2.0 (Svelte, Vite, Dexie, Ajv, uPlot, fflate, Material Symbols icons,
 workbox).
