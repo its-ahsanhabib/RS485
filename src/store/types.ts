@@ -27,6 +27,8 @@ export interface RegisterMapEntry {
   offset?: number;
   unit?: string;
   plot?: boolean;
+  /** Registers occupied by an `ascii` string (default 1). */
+  length?: number;
 }
 
 export interface RegisterMap {

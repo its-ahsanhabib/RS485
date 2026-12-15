@@ -60,7 +60,8 @@
         "scale": { "type": "number" },
         "offset": { "type": "number" },
         "unit": { "type": "string" },
-        "plot": { "type": "boolean" }
+        "plot": { "type": "boolean" },
+        "length": { "type": "integer", "minimum": 1, "maximum": 125 }
       }
     },
     "registerMap": {

@@ -131,3 +131,49 @@ Choices made where the spec was open, newest last.
   explained in context and work the same everywhere.
 - **Tests under Node 18:** Dexie's `close()` needs a global `CustomEvent`, which Node 18 lacks; the
   store tests install a tiny polyfill (`tests/helpers/polyfills.ts`). Browsers and Node 22 (CI) have it.
+
+## Phase 4
+
+- **One request at a time, for every mode.** `runExclusive()` (src/app/requestQueue.ts) wraps each
+  chunk request. The poller submits chunks one by one rather than holding the queue for a whole
+  cycle, so a Builder request or "Send now" is served between two chunks instead of waiting up to a
+  full cycle. Tests count overlapping writes on the mock wire (0 with the queue, >0 without: a
+  negative control proves the detector can fail).
+- **Interval is start-to-start.** A cycle that takes longer than the interval is followed
+  immediately by the next one; cycles never overlap. Interval 0 means "back to back".
+- **Chunk limits** follow the spec: 125 registers, 2000 coils per request by default; the form
+  refuses more than the protocol allows (use the Builder's out-of-spec option to probe a device).
+- **Failure handling.** A chunk that fails (timeout, CRC, exception, short reply) keeps its old
+  values on screen, flagged with the reason (⚠ + tooltip), and the next chunks still run. Polling
+  stops by itself only when it cannot continue (port lost / not connected / transmit locked).
+  Polling also stops when the connection closes.
+- **Statistics count attempts, not results:** `requests` is every frame sent (retries included),
+  `responses` counts valid answers (data or exception), `timeouts` and `crcErrors` count failed
+  attempts. This needed a per-attempt `onOutcome` hook in the exchange engine. Average/min/max are
+  over responses only.
+- **Results store** is typed arrays (value, valid, updatedAt, changedAt) plus an error per register;
+  the grid builds only the visible rows (virtual list, 24 px rows), so 65 536 registers stay cheap.
+  A value "changed" only from the second read on, so first load doesn't flash. The change highlight
+  lasts 700 ms and fades out with a CSS transition. UI redraws are throttled to ~30 fps.
+- **Register map layout:** an entry claims as many registers as its type needs (float32 = 2, f64 = 4,
+  ascii = `length`). Entries that start inside another entry, or stick out of the polled range, are
+  not shown and their registers appear as plain u16 rows. First entry wins for duplicates. Only
+  entries for the job's slave and table are used. Coil/discrete tables always decode as ON/OFF.
+- **Scale/offset** apply to numeric types as `raw × scale + offset`; with defaults the raw value is
+  shown unchanged, otherwise float noise is trimmed (10 significant digits, 15 for f64).
+- **bitfield** shows the 16-bit value in hex and the list of set bits; **ascii** shows two
+  characters per register (high byte first), trailing NUL/space trimmed, other non-printables as `.`.
+- **Map editor saves each edit immediately** (on change/blur) after validating it; an invalid value
+  is rejected with a message and the input reverts. There's no local copy to get out of sync with
+  the database. CSV needs `reg,name,type`; other columns default (slave 1, table holding). Any
+  error in a CSV aborts the whole import and lists line-numbered problems rather than importing
+  part of a file. Importing a JSON map in the Poller always creates new maps (new ids); id-aware
+  merging stays on the Library page.
+- **Only one poll job runs at a time.** Several jobs could be queued through the same queue but
+  the grid, statistics and plot hand-off are per job; kept simple on purpose.
+- **Plot hand-off for phase 6:** after each cycle `pollSamples` emits `{t, key, name, unit, value}`
+  for mapped entries marked `plot` whose registers were all refreshed during that cycle (so a
+  float32 split across two chunks is still handled).
+- **Job form** is persisted as a draft (settings table) like the Builder; "Save job" stores it in
+  the library's poll jobs. `Max per request` defaults to the protocol limit and follows the function
+  code until the user changes it.

@@ -36,3 +36,55 @@ export function captureToCsv(capture: Capture): string {
   }
   return rows.join('\r\n') + '\r\n';
 }
+
+/**
+ * Parse RFC 4180 CSV into rows of fields. Handles quoted fields with commas, doubled quotes and
+ * line breaks, CRLF or LF, a UTF-8 BOM, and skips completely empty lines.
+ */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  let pending = false; // something has been read for the current row
+  const s = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+
+  const endField = () => {
+    row.push(field);
+    field = '';
+  };
+  const endRow = () => {
+    if (pending || row.length > 0) {
+      endField();
+      if (!(row.length === 1 && row[0] === '')) rows.push(row);
+    }
+    row = [];
+    pending = false;
+  };
+
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!;
+    if (inQuotes) {
+      if (c === '"') {
+        if (s[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else inQuotes = false;
+      } else field += c;
+    } else if (c === '"' && field === '') {
+      inQuotes = true;
+      pending = true;
+    } else if (c === ',') {
+      endField();
+      pending = true;
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i++;
+      endRow();
+    } else {
+      field += c;
+      pending = true;
+    }
+  }
+  endRow();
+  return rows;
+}

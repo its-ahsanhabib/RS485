@@ -23,7 +23,16 @@ export interface ExchangeOptions {
   /** Called before every attempt, e.g. to wait for bus silence. */
   beforeAttempt?: () => Promise<void>;
   onAttempt?: (attempt: number, total: number) => void;
+  /** Called once per attempt with what happened (for statistics). */
+  onOutcome?: (o: AttemptOutcome) => void;
   now?: () => number;
+}
+
+export interface AttemptOutcome {
+  attempt: number;
+  outcome: 'ok' | 'exception' | 'timeout' | 'crc' | 'mismatch' | 'error' | 'aborted';
+  /** Response time for outcomes that received bytes. */
+  elapsedMs: number | null;
 }
 
 export type ExchangeStatus =
@@ -173,11 +182,20 @@ export async function performExchange(
       return result('error', attempt, e instanceof Error ? e.message : String(e));
     }
     const o = await attemptOnce();
+    const report = (outcome: AttemptOutcome['outcome'], elapsedMs: number | null = null) =>
+      opts.onOutcome?.({ attempt, outcome, elapsedMs });
 
-    if (o.kind === 'aborted') return result('aborted', attempt, 'Cancelled');
-    if (o.kind === 'error') return result('error', attempt, o.message);
+    if (o.kind === 'aborted') {
+      report('aborted');
+      return result('aborted', attempt, 'Cancelled');
+    }
+    if (o.kind === 'error') {
+      report('error');
+      return result('error', attempt, o.message);
+    }
 
     if (o.kind === 'timeout') {
+      report('timeout');
       last = result(
         'timeout',
         attempt,
@@ -191,6 +209,7 @@ export async function performExchange(
 
     const elapsedMs = Math.max(0, o.t - o.t0);
     if (!plugin.checkIntegrity(o.bytes)) {
+      report('crc', elapsedMs);
       last = result('crc', attempt, 'Response failed the CRC check', {
         response: o.bytes,
         parsed: plugin.parse(o.bytes, { direction: 'response', request: requestParsed }),
@@ -200,6 +219,7 @@ export async function performExchange(
     }
     const parsed = plugin.parse(o.bytes, { direction: 'response', request: requestParsed });
     if (plugin.pair && !plugin.pair(requestParsed, parsed)) {
+      report('mismatch', elapsedMs);
       last = result(
         'mismatch',
         attempt,
@@ -213,9 +233,11 @@ export async function performExchange(
       continue;
     }
     if (parsed.kind === 'exception') {
+      report('exception', elapsedMs);
       return result('exception', attempt, parsed.summary, { response: o.bytes, parsed, elapsedMs });
     }
     if (!parsed.valid) {
+      report('crc', elapsedMs);
       last = result('crc', attempt, parsed.reason ?? 'Malformed response', {
         response: o.bytes,
         parsed,
@@ -223,6 +245,7 @@ export async function performExchange(
       });
       continue;
     }
+    report('ok', elapsedMs);
     return result('ok', attempt, parsed.summary, { response: o.bytes, parsed, elapsedMs });
   }
   return last;

@@ -50,7 +50,9 @@ only selected packets). Unknown fields are rejected, so typos are caught instead
 `id`, `name`, `entries[]`. Each entry: `slave` (0–255), `table` (`holding` / `input` / `coils` /
 `discrete`), `reg` (0–65535, zero-based), `name`, `type` (`u16` `i16` `u32` `i32` `f32` `f64`
 `bitfield` `ascii`) are required; `wordOrder` (`ABCD` `BADC` `CDAB` `DCBA`), `scale`, `offset`,
-`unit`, `plot` are optional.
+`unit`, `plot` and `length` (registers occupied by an `ascii` string, 1–125, default 1) are
+optional. Entries on `coils`/`discrete` tables are single bits and ignore `type`. Added in phase 4;
+the format number is unchanged because the field is optional.
 
 ## `pollJobs[]`
 

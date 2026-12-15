@@ -4,7 +4,7 @@ A client-side web app for testing RS485 devices and protocols (Modbus RTU first)
 [Web Serial API](https://developer.mozilla.org/docs/Web/API/Web_Serial_API). No backend: your data
 stays in the browser (IndexedDB) and moves between machines only through JSON export/import.
 
-> Status: early development (phase 3: JSON packet library). See `prompt.md` for the roadmap.
+> Status: early development (phase 4: bulk poller + register maps). See `prompt.md` for the roadmap.
 
 ## What works today
 
@@ -18,6 +18,10 @@ stays in the browser (IndexedDB) and moves between machines only through JSON ex
 - Library: save packets from the Builder, search by name/bytes/notes/tags, filter by folder and tag,
   duplicate, edit, delete and "send now". Everything is stored in your browser (IndexedDB) and
   auto-saved; export/import as validated JSON (merge or replace), drag-and-drop import, captures as CSV.
+- Poller: poll large ranges (FC 01–04) in sequential chunks through one shared request queue, with
+  interval/timeout/retries, a live results grid (change highlight, errors flagged), statistics, and
+  a register map editor (u16…f64, all word orders, scale/offset, bitfield, text) with JSON and CSV
+  import/export.
 - **Demo port** (no hardware): loopback, or a scripted Modbus RTU slave.
 
 ## Browser support

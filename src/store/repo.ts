@@ -1,6 +1,6 @@
 import type { RS485DB } from './db';
 import { newId } from '../util/id';
-import type { Capture, CaptureFrame, Packet } from './types';
+import type { Capture, CaptureFrame, Packet, RegisterMap } from './types';
 
 /** Frames per stored chunk. Big enough to batch writes, small enough to keep rows light. */
 export const CHUNK_FRAMES = 500;
@@ -131,4 +131,16 @@ export async function wipeData(db: RS485DB): Promise<void> {
   await db.transaction('rw', db.dataTables, async () => {
     for (const t of db.dataTables) await t.clear();
   });
+}
+
+// ---- register maps ---------------------------------------------------------------------------
+
+export async function createRegisterMap(
+  db: RS485DB,
+  name: string,
+  entries: RegisterMap['entries'] = [],
+): Promise<RegisterMap> {
+  const map: RegisterMap = { id: newId(), name, entries };
+  await db.registerMaps.add(map);
+  return map;
 }

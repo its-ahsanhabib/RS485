@@ -5,12 +5,15 @@
     count,
     rowHeight = 20,
     autoscroll = $bindable(true),
+    follow = true,
     row,
     label = 'List',
   }: {
     count: number;
     rowHeight?: number;
     autoscroll?: boolean;
+    /** Stay pinned to the bottom as rows arrive (logs). Off for tables. */
+    follow?: boolean;
     row: Snippet<[number]>;
     label?: string;
   } = $props();
@@ -28,12 +31,13 @@
   // Keep pinned to the bottom while new rows arrive.
   $effect(() => {
     void count;
-    if (autoscroll && viewport) viewport.scrollTop = viewport.scrollHeight;
+    if (follow && autoscroll && viewport) viewport.scrollTop = viewport.scrollHeight;
   });
 
   function onscroll() {
     if (!viewport) return;
     scrollTop = viewport.scrollTop;
+    if (!follow) return;
     const atBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 4;
     if (atBottom !== autoscroll) autoscroll = atBottom;
   }
