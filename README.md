@@ -101,6 +101,9 @@ npm run lint
 npm run build        # production build in dist/
 npm run preview      # serve dist/ on :4173
 npm run screenshots  # regenerate docs/screenshots (needs `preview` running and Chrome)
+npm run test:e2e      # browser tests: builds, then drives the app in Chrome (e2e/)
+npm run tutorial:shots   # regenerate docs/tutorial (needs `preview` running and Chrome)
+npm run tutorial:pdf     # docs/TUTORIAL.md → docs/RS485-Toolkit-Tutorial.pdf
 ```
 
 Behind a network that can't reach npm over IPv6, run npm with `NODE_OPTIONS=--dns-result-order=ipv4first`.
@@ -119,6 +122,8 @@ from `/<repo-name>/`; the workflow passes the repository name as the build's bas
 
 ## Documentation
 
+- [`docs/TUTORIAL.md`](docs/TUTORIAL.md): a hands-on tutorial (about 90 minutes, no hardware needed: it uses the Demo
+  ports), also as a [PDF](docs/RS485-Toolkit-Tutorial.pdf)
 - [`docs/PROTOCOL_PLUGINS.md`](docs/PROTOCOL_PLUGINS.md): the plugin interface, the built-in protocols and the custom protocol definition format
 - [`docs/JSON_FORMAT.md`](docs/JSON_FORMAT.md): the `rs485kit/2` export format and versioning
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): what was decided where the spec was open, phase by phase
