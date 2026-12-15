@@ -18,7 +18,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "test:e2e": "vite build && vitest run -c vitest.e2e.config.ts",
+    "test:e2e:only": "vitest run -c vitest.e2e.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -16,6 +16,13 @@
     "allowJs": false,
     "types": ["vite/client", "w3c-web-serial", "vite-plugin-pwa/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "src/**/*.json", "tests/**/*.ts"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.svelte",
+    "src/**/*.json",
+    "tests/**/*.ts",
+    "e2e/**/*.ts",
+    "vitest.e2e.config.ts"
+  ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

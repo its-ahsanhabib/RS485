@@ -1,0 +1,23 @@
+name: Browser tests
+
+# Drives the production build in Chrome (the tests in e2e/). Separate from the deploy workflow, so a slow or
+# flaky browser can never block a release; look at this one before merging.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # ubuntu-latest ships Google Chrome; the tests find it (or use CHROME_PATH)
+      - run: npm run test:e2e
