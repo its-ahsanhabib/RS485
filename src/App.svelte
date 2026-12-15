@@ -10,6 +10,10 @@
   import PlotView from './modes/plot/PlotView.svelte';
   import LibraryView from './modes/library/LibraryView.svelte';
   import { watchSerialDevices } from './app/connection';
+  import { initStore } from './store/state.svelte';
+  import { startBuilderPersistence } from './modes/builder/persist.svelte';
+  import Toasts from './ui/Toasts.svelte';
+  import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import { startActivityTracking } from './app/requestQueue';
   import { attachTerminalLog } from './modes/terminal/terminalLog';
 
@@ -17,6 +21,7 @@
   attachTerminalLog();
   startActivityTracking();
   watchSerialDevices();
+  void initStore().then(() => startBuilderPersistence());
 
   const views = {
     terminal: TerminalView,
@@ -39,6 +44,8 @@
     </main>
   </div>
 </div>
+<Toasts />
+<ConfirmDialog />
 
 <style>
   .shell {

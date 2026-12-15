@@ -91,3 +91,43 @@ Choices made where the spec was open, newest last.
   6 digits above 9999) for the table the function reads.
 - **Builder state** (`src/modes/builder/state.svelte.ts`) is module-level, so form contents and the
   last result survive switching modes.
+
+## Phase 3
+
+- **Frames of a capture live in a separate table** (`captureFrames`, chunks of 500 frames keyed by
+  `[captureId+seq]`) next to a small `captures` row with `frameCount`. The spec lists five tables;
+  this sixth one exists so the sniffer (phase 5) can append batches without rewriting the whole
+  capture. Export/import still use the single nested `captures[].frames` form of the format.
+- **Packet `folder`** (optional string) was added for the folder requirement. The format's
+  register-map `table` uses `coils` (plural) to match the decoder's `RegisterTableName`.
+- **Validation is strict:** unknown fields are errors, so typos aren't silently lost and a
+  round trip can't drop data. Duplicate ids within a file are rejected. IDs are any non-empty string.
+- **Merge semantics:** same id + identical content → skipped; same id + different content → stored
+  as a copy under a new id. This makes "import the same backup twice" a no-op instead of doubling
+  the library, while still never overwriting anything.
+- **Replace semantics:** only sections present in the file are replaced, so importing a selected
+  export of packets doesn't wipe register maps and captures. "Export everything" always includes
+  all four sections.
+- **Atomic import:** one Dexie transaction over every data table; a failure rolls everything back
+  (tested by making a write fail half-way).
+- **Migrations:** `MIGRATIONS` is empty (version 1 is the first). The machinery, the "file is newer"
+  message and the "no migration from N" error are in place and tested. Custom protocols (phase 7)
+  will bump to `rs485kit/2` with the first real migration.
+- **Auto-save:** library edits write to IndexedDB immediately (Details dialog saves 400 ms after the
+  last keystroke); the builder form is saved to the `settings` table (debounced 500 ms) and restored
+  on startup. The existing localStorage use stays limited to UI settings and the last port's USB ids.
+- **Persistence:** `navigator.storage.persist()` is requested on load and from the Library page;
+  the page shows usage, quota and whether it was granted.
+- **Saving files:** `showSaveFilePicker` when present (Chrome/Edge), otherwise a normal download; a
+  cancelled picker is not an error. Import by file picker or drag-and-drop anywhere on the Library.
+- **"Send now"** uses the builder's timeout/retries/echo settings and reports the result as a
+  toast; packets of a protocol without a plugin are sent raw without waiting for a response.
+- **Svelte state vs IndexedDB:** data that is written to IndexedDB must not be a `$state` proxy
+  (structured clone fails). The parsed import file is held with `$state.raw`; this was found by the
+  browser test, not by the unit tests.
+- **Bundle:** Dexie and Ajv raised the main chunk from ~60 KB to ~133 KB gzipped. Ajv could be loaded
+  lazily on first import if size matters later.
+- **Dialogs and toasts** are in-app (`<dialog>`), not `window.confirm`, so destructive actions are
+  explained in context and work the same everywhere.
+- **Tests under Node 18:** Dexie's `close()` needs a global `CustomEvent`, which Node 18 lacks; the
+  store tests install a tiny polyfill (`tests/helpers/polyfills.ts`). Browsers and Node 22 (CI) have it.

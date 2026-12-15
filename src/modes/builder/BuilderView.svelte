@@ -6,6 +6,10 @@
   import { coerceFields } from '../../protocols/schemaForm';
   import { FieldError } from '../../protocols/types';
   import { formatHex } from '../../util/hex';
+  import { getDb } from '../../store/db';
+  import { createPacket, updatePacket } from '../../store/repo';
+  import { toast } from '../../ui/toasts.svelte';
+  import { afterDataChange } from '../../app/libraryActions';
   import {
     DATA_TYPES,
     WORD_ORDERS,
@@ -79,6 +83,38 @@
 
   function cancel() {
     abort?.abort();
+  }
+
+  /** Save the current frame to the library: update the packet being edited, or create a new one. */
+  async function savePacket(asNew: boolean) {
+    if (!built.bytes || !requestParsed) return;
+    const data = {
+      name: builder.packetName.trim() || requestParsed.summary,
+      protocol: plugin.id,
+      fields: structuredClone(coerced.fields),
+      hex: formatHex(built.bytes),
+    };
+    try {
+      if (builder.editingId && !asNew) {
+        try {
+          await updatePacket(getDb(), builder.editingId, data);
+          toast('success', `Updated "${data.name}" in the library.`);
+        } catch {
+          // it was deleted meanwhile: keep the user's work as a new packet
+          const p = await createPacket(getDb(), data);
+          builder.editingId = p.id;
+          toast('info', `The original was deleted, so "${data.name}" was saved as a new packet.`);
+        }
+      } else {
+        const p = await createPacket(getDb(), data);
+        builder.editingId = p.id;
+        toast('success', `Saved "${data.name}" to the library.`);
+      }
+      builder.packetName = data.name;
+      afterDataChange();
+    } catch (e) {
+      toast('error', `Could not save: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   const res = $derived(builder.result);
@@ -167,6 +203,35 @@
     {:else if locked}
       <p class="err">Transmit is disabled: {app.port.readOnlyBy} is active.</p>
     {/if}
+  </div>
+
+  <div class="card">
+    <h3>Library</h3>
+    <div class="save-row">
+      <label>
+        Name
+        <input
+          type="text"
+          class="name"
+          bind:value={builder.packetName}
+          placeholder={requestParsed?.summary ?? 'Packet name'}
+        />
+      </label>
+      {#if builder.editingId}
+        <button class="primary" disabled={!built.bytes} onclick={() => void savePacket(false)}>
+          Update packet
+        </button>
+        <button disabled={!built.bytes} onclick={() => void savePacket(true)}>Save as new</button>
+        <button onclick={() => ((builder.editingId = null), (builder.packetName = ''))}
+          >Detach</button
+        >
+      {:else}
+        <button class="primary" disabled={!built.bytes} onclick={() => void savePacket(true)}>
+          Save to library
+        </button>
+      {/if}
+    </div>
+    {#if builder.editingId}<p class="muted hint">Editing a saved packet.</p>{/if}
   </div>
 
   <div class="card" aria-live="polite">
@@ -280,6 +345,21 @@
   }
   .hint {
     margin: 0.4rem 0 0;
+  }
+  .save-row {
+    display: flex;
+    gap: 0.6rem;
+    align-items: end;
+    flex-wrap: wrap;
+  }
+  .save-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.85em;
+    color: var(--muted);
+    flex: 1;
+    min-width: 14rem;
   }
   .summary {
     margin: 0.3rem 0 0;

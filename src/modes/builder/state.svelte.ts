@@ -15,4 +15,7 @@ export const builder = $state({
   result: null as ExchangeResult | null,
   dataType: 'u16' as DataType,
   wordOrder: 'ABCD' as WordOrder,
+  /** Library packet being edited (null = a new, unsaved frame). */
+  editingId: null as string | null,
+  packetName: '',
 });
