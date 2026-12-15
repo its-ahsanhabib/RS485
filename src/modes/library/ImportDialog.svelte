@@ -25,6 +25,7 @@
     registerMaps: 'register maps',
     pollJobs: 'poll jobs',
     captures: 'captures',
+    customProtocols: 'custom protocols',
   };
 
   $effect(() => {

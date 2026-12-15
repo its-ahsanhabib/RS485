@@ -1,4 +1,4 @@
-# JSON format `rs485kit/1`
+# JSON format `rs485kit/2`
 
 Every export is one JSON document. The authoritative definition is the JSON Schema in
 [`src/schema/rs485kit.schema.json`](../src/schema/rs485kit.schema.json); every import is validated
@@ -7,13 +7,14 @@ against it and problems are reported in plain language (for example
 
 ```json
 {
-  "schema": "rs485kit/1",
+  "schema": "rs485kit/2",
   "exportedAt": "2026-12-15T13:50:00Z",
   "bus": { "baudRate": 9600, "dataBits": 8, "parity": "none", "stopBits": 1, "interFrameMs": null },
   "packets": [ ... ],
   "registerMaps": [ ... ],
   "pollJobs": [ ... ],
-  "captures": [ ... ]
+  "captures": [ ... ],
+  "customProtocols": [ ... ]
 }
 ```
 
@@ -72,6 +73,14 @@ with `crcOk: false`). Only responses carry a `pairId`, of the form `f-<n>` where
 zero-based index of the request in the same `frames` array; `decoded` holds the parsed fields, and a
 response's include the `startAddress` and `table` inherited from its request.
 
+## `customProtocols[]` (new in `rs485kit/2`)
+
+JSON-defined protocols; see [PROTOCOL_PLUGINS.md](PROTOCOL_PLUGINS.md#custom-protocols-json-defined) for
+every key. Required: `id`, `name`, `framing`, `fields`. Optional: `description`, `header`, `footer`,
+`checksum`, `response`. The `id` is what `packets[].protocol` refers to. Besides the structural checks
+of the JSON Schema, an import runs the same meaning checks as the editor (overlapping fields, lengths,
+ranges, bad hex, ids of built-in protocols).
+
 ## Importing
 
 - **Merge** adds the file's records to yours. A record whose `id` already exists is skipped when
@@ -79,6 +88,9 @@ response's include the `startAddress` and `table` inherited from its request.
   as a copy under a new id. Poll jobs follow their register map to its new id.
 - **Replace** deletes the stored records of every section _present in the file_, then stores the
   file's. Sections missing from the file are left alone; an empty array clears its section.
+- **Custom protocols** are matched by `id`. An identical one is skipped; a different definition with an
+  existing id is added under a new id (`my-device-2`, named “… (imported)”) and the packets _in the same
+  file_ are re-pointed at it, so they keep the definition they were exported with.
 - Import is one transaction: if anything fails, nothing is changed.
 - Duplicate ids inside one file are rejected.
 
@@ -89,9 +101,15 @@ A capture can be exported as CSV (`t_ms,time,dir,hex,crc_ok,protocol,kind,pair_i
 
 ## Versioning
 
-Breaking changes bump the number (`rs485kit/2`) and add a migration to `MIGRATIONS` in
-`src/store/exportImport.ts` (`MIGRATIONS[n]` converts version n to n+1). Files from a newer version
-are refused with a message to update the app. Adding an optional field is not breaking.
+Changes that old readers can't handle bump the number and add a migration to `MIGRATIONS` in
+`src/store/exportImport.ts` (`MIGRATIONS[n]` converts version n to n+1). Files from a newer version are
+refused with a message to update the app.
+
+- **`rs485kit/1` → `2`:** added the `customProtocols` section. A version-1 document is already valid in
+  version 2, so the migration only stamps the new version; the import dialog says "Converted from
+  format rs485kit/1". Exports are always written as `rs485kit/2`.
+- Adding an optional field to an existing record (as `length` on register map entries and `folder` on
+  packets were) is not a version change.
 
 Plot series are exported as CSV from the Plot page: `time` (ISO 8601 UTC), `t_s`
 (seconds since the first exported row), then one column per visible series named `name (unit)`.

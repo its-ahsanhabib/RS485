@@ -9,14 +9,16 @@
   import ImportDialog, { type PendingImport } from './ImportDialog.svelte';
   import PacketsPanel from './PacketsPanel.svelte';
   import EntityPanel from './EntityPanel.svelte';
+  import CustomProtocolsPanel from './CustomProtocolsPanel.svelte';
   import StoragePanel from './StoragePanel.svelte';
 
-  type Tab = 'packets' | 'registerMaps' | 'pollJobs' | 'captures';
+  type Tab = 'packets' | 'registerMaps' | 'pollJobs' | 'captures' | 'customProtocols';
   const TABS: Array<[Tab, string]> = [
     ['packets', 'Packets'],
     ['registerMaps', 'Register maps'],
     ['pollJobs', 'Poll jobs'],
     ['captures', 'Captures'],
+    ['customProtocols', 'Protocols'],
   ];
 
   let tab = $state<Tab>('packets');
@@ -34,9 +36,10 @@
         registerMaps: await db.registerMaps.count(),
         pollJobs: await db.pollJobs.count(),
         captures: await db.captures.count(),
+        customProtocols: await db.customProtocols.count(),
       };
     },
-    { packets: 0, registerMaps: 0, pollJobs: 0, captures: 0 },
+    { packets: 0, registerMaps: 0, pollJobs: 0, captures: 0, customProtocols: 0 },
   );
   onDestroy(counts.destroy);
 
@@ -149,8 +152,10 @@
       <EntityPanel kind="registerMaps" />
     {:else if tab === 'pollJobs'}
       <EntityPanel kind="pollJobs" />
-    {:else}
+    {:else if tab === 'captures'}
       <EntityPanel kind="captures" />
+    {:else}
+      <CustomProtocolsPanel />
     {/if}
   </div>
 

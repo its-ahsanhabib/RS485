@@ -182,9 +182,10 @@ function queued<T>(fn: (t: Transport) => Promise<T>): Promise<T> {
 }
 
 /** Transmit bytes. Calls are serialised; rejects when disconnected or read-only. */
-export function send(bytes: Uint8Array): Promise<void> {
+export function send(bytes: Uint8Array, opts: { silent?: boolean } = {}): Promise<void> {
   return queued(async (t) => {
-    events.emit({ dir: 'tx', bytes: bytes.slice(), t: performance.now() });
+    // `silent` skips the log line: a DMX universe at 30 packets a second would bury everything else
+    if (!opts.silent) events.emit({ dir: 'tx', bytes: bytes.slice(), t: performance.now() });
     try {
       await t.write(bytes);
     } catch (e) {
@@ -194,9 +195,9 @@ export function send(bytes: Uint8Array): Promise<void> {
   });
 }
 
-export function sendBreak(ms: number): Promise<void> {
+export function sendBreak(ms: number, opts: { silent?: boolean } = {}): Promise<void> {
   return queued(async (t) => {
-    notify('info', `BREAK ${ms} ms`);
+    if (!opts.silent) notify('info', `BREAK ${ms} ms`);
     await t.setBreak(ms);
   });
 }

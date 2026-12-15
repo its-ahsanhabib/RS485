@@ -159,8 +159,8 @@ export async function performExchange(
       );
     });
 
-  // Broadcast: nobody answers.
-  if (requestParsed.fields.slave === 0) {
+  // One-way protocols and broadcasts: nobody answers, so don't wait.
+  if (plugin.expectsResponse?.(requestParsed) === false) {
     try {
       await opts.beforeAttempt?.();
       opts.onAttempt?.(1, 1);
@@ -169,7 +169,7 @@ export async function performExchange(
       return result('error', 1, e instanceof Error ? e.message : String(e));
     }
     await new Promise((r) => setTimeout(r, BROADCAST_TURNAROUND_MS));
-    return result('broadcast', 1, 'Broadcast sent (no response expected)');
+    return result('broadcast', 1, 'Sent (no response expected)');
   }
 
   let last = result('timeout', 0, 'No attempt made');

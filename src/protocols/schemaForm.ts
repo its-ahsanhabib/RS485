@@ -121,6 +121,23 @@ export function coerceFields(schema: FieldsSchema, raw: RawFields): CoerceResult
       continue;
     }
 
+    if (p.type === 'number') {
+      const t = s.trim();
+      if (t === '') {
+        errors[name] = 'Required';
+        continue;
+      }
+      const n = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t) ? Number(t) : NaN;
+      if (!Number.isFinite(n)) errors[name] = 'Enter a number';
+      else if (
+        (p.minimum !== undefined && n < p.minimum) ||
+        (p.maximum !== undefined && n > p.maximum)
+      ) {
+        errors[name] = `Must be between ${p.minimum ?? '−∞'} and ${p.maximum ?? '∞'}`;
+      } else fields[name] = n;
+      continue;
+    }
+
     // string
     const fmt = p['x-format'];
     if (fmt === 'u16list') {
@@ -137,6 +154,8 @@ export function coerceFields(schema: FieldsSchema, raw: RawFields): CoerceResult
       const r = parseHex(s);
       if (r.error) errors[name] = r.error;
       else fields[name] = formatHex(r.bytes); // normalised, JSON-friendly
+    } else if (p.maxLength !== undefined && new TextEncoder().encode(s).length > p.maxLength) {
+      errors[name] = `At most ${p.maxLength} characters`;
     } else {
       fields[name] = s;
     }

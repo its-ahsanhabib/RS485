@@ -1,4 +1,5 @@
 import type { Capture, Packet, PollJob, RegisterMap, Rs485Doc } from '../../src/store/types';
+import type { CustomProtocolDef } from '../../src/protocols/custom';
 
 /** A document that touches every section and optional field of the format. */
 export function sampleDoc(): Rs485Doc {
@@ -98,13 +99,53 @@ export function sampleDoc(): Rs485Doc {
       frames: [],
     },
   ];
+  const customProtocols: CustomProtocolDef[] = [
+    {
+      id: 'line-proto',
+      name: 'Line protocol',
+      framing: { type: 'delimiter' },
+      header: '3A',
+      footer: '0D 0A',
+      fields: [{ name: 'tag', offset: 1, length: 4, type: 'ascii' }],
+      response: false,
+    },
+    {
+      id: 'my-device',
+      name: 'My device',
+      description: 'Fixed length, header, float32, CRC',
+      framing: { type: 'fixed', length: 10 },
+      header: 'AA 55',
+      fields: [
+        { name: 'address', offset: 2, length: 1, type: 'uint', default: 1, min: 1, max: 247 },
+        {
+          name: 'command',
+          offset: 3,
+          length: 1,
+          type: 'uint',
+          options: [
+            { value: 1, label: 'Read' },
+            { value: 2, label: 'Write' },
+          ],
+        },
+        { name: 'value', offset: 4, length: 4, type: 'float', endian: 'little', default: 0 },
+      ],
+      checksum: { type: 'crc16-modbus', endian: 'little' },
+    },
+  ];
   return {
-    schema: 'rs485kit/1',
+    schema: 'rs485kit/2',
     exportedAt: '2026-12-15T13:50:00.000Z',
     bus: { baudRate: 9600, dataBits: 8, parity: 'none', stopBits: 1, interFrameMs: null },
     packets,
     registerMaps,
     pollJobs,
     captures,
+    customProtocols,
   };
+}
+
+/** The same data as a version-1 file: no custom protocols, old schema string. */
+export function sampleDocV1(): Record<string, unknown> {
+  const { customProtocols: _drop, ...rest } = sampleDoc();
+  return { ...rest, schema: 'rs485kit/1' };
 }

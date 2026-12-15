@@ -1,8 +1,11 @@
 <script lang="ts">
   import { app } from '../../app/state.svelte';
   import { request } from '../../app/exchange';
-  import { builder } from './state.svelte';
+  import { builder, normalizeRaw, switchProtocol } from './state.svelte';
   import { modbusRtu } from '../../protocols/modbusRtu';
+  import { getProtocol, listProtocols } from '../../protocols/registry';
+  import { customState } from '../../store/customProtocols.svelte';
+  import { untrack } from 'svelte';
   import { coerceFields } from '../../protocols/schemaForm';
   import { FieldError } from '../../protocols/types';
   import { formatHex } from '../../util/hex';
@@ -23,8 +26,24 @@
   import RegisterTable from './RegisterTable.svelte';
   import BitTable from './BitTable.svelte';
 
-  const plugin = modbusRtu;
-  const schema = plugin.fieldsSchema;
+  /** Re-read the registry when custom protocols change (added, edited or deleted). */
+  const plugin = $derived.by(() => {
+    void customState.version;
+    return getProtocol(builder.protocolId) ?? modbusRtu;
+  });
+  const protocols = $derived.by(() => {
+    void customState.version;
+    return listProtocols();
+  });
+  const schema = $derived(plugin.fieldsSchema);
+
+  // A custom protocol that was edited may have different fields: keep only what still fits.
+  $effect(() => {
+    const s = schema;
+    untrack(() => {
+      builder.raw = normalizeRaw(s, builder.raw);
+    });
+  });
 
   const coerced = $derived(coerceFields(schema, builder.raw));
 
@@ -51,6 +70,15 @@
   const requestParsed = $derived(
     built.bytes ? plugin.parse(built.bytes, { direction: 'request' }) : null,
   );
+
+  /** One-way protocols (and broadcasts) send and don't wait: no timeout, retries or echo handling. */
+  const oneWay = $derived(
+    requestParsed ? plugin.expectsResponse?.(requestParsed) === false : false,
+  );
+  const scalarFields = (f: Record<string, unknown> | undefined) =>
+    Object.entries(f ?? {}).filter(
+      ([, v]) => !Array.isArray(v) && (typeof v !== 'object' || v === null),
+    );
 
   const connected = $derived(app.port.status === 'connected');
   const locked = $derived(app.port.readOnlyBy !== null);
@@ -140,7 +168,7 @@
     timeout: 'Timeout',
     crc: 'CRC / format error',
     mismatch: 'Unexpected response',
-    broadcast: 'Broadcast sent',
+    broadcast: 'Sent',
     aborted: 'Cancelled',
     error: 'Error',
   };
@@ -148,7 +176,19 @@
 </script>
 
 <section class="builder">
-  <h2>Modbus RTU builder</h2>
+  <div class="head">
+    <h2>{plugin.label} builder</h2>
+    <label class="proto">
+      Protocol
+      <select
+        value={builder.protocolId}
+        onchange={(e) => switchProtocol(e.currentTarget.value)}
+        aria-label="Protocol"
+      >
+        {#each protocols as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
+      </select>
+    </label>
+  </div>
 
   <div class="card">
     <SchemaForm {schema} bind:raw={builder.raw} visible={coerced.visible} {errors} />
@@ -161,6 +201,16 @@
       <p class="summary">
         {requestParsed.summary} <span class="muted">· {built.bytes.length} bytes</span>
       </p>
+      {#if !plugin.id.startsWith('modbus') && scalarFields(requestParsed.fields).length}
+        <dl class="fieldlist">
+          {#each scalarFields(requestParsed.fields) as [k, v] (k)}
+            <div>
+              <dt>{k}</dt>
+              <dd class="mono">{String(v)}</dd>
+            </div>
+          {/each}
+        </dl>
+      {/if}
     {:else if built.error}
       <p class="err" role="alert">{built.error}</p>
     {:else}
@@ -168,27 +218,31 @@
     {/if}
 
     <div class="send-row">
-      <label>
-        Timeout
-        <input
-          class="ms"
-          type="number"
-          min="10"
-          max="60000"
-          step="10"
-          bind:value={builder.timeoutMs}
-        /> ms
-      </label>
-      <label>
-        Retries
-        <input class="ms" type="number" min="0" max="10" bind:value={builder.retries} />
-      </label>
-      <label
-        class="check"
-        title="Some RS485 adapters receive their own transmission. Drop it from the response."
-      >
-        <input type="checkbox" bind:checked={builder.stripEcho} /> Strip TX echo
-      </label>
+      {#if !oneWay}
+        <label>
+          Timeout
+          <input
+            class="ms"
+            type="number"
+            min="10"
+            max="60000"
+            step="10"
+            bind:value={builder.timeoutMs}
+          /> ms
+        </label>
+        <label>
+          Retries
+          <input class="ms" type="number" min="0" max="10" bind:value={builder.retries} />
+        </label>
+        <label
+          class="check"
+          title="Some RS485 adapters receive their own transmission. Drop it from the response."
+        >
+          <input type="checkbox" bind:checked={builder.stripEcho} /> Strip TX echo
+        </label>
+      {:else}
+        <span class="muted">One-way protocol: the frame is sent and no answer is awaited.</span>
+      {/if}
       <span class="spacer"></span>
       {#if builder.busy}
         <span class="muted" aria-live="polite"
@@ -199,7 +253,7 @@
       <button class="primary" disabled={!canSend} onclick={() => void send()}>Send</button>
     </div>
     {#if !connected}
-      <p class="muted hint">Connect a port or open the Demo Modbus slave (top bar) to send.</p>
+      <p class="muted hint">Connect a port or open a Demo port (top bar) to send.</p>
     {:else if locked}
       <p class="err">Transmit is disabled: {app.port.readOnlyBy} is active.</p>
     {/if}
@@ -292,6 +346,15 @@
         />
       {:else if bits}
         <BitTable {bits} {startAddress} {table} />
+      {:else if resParsed && !plugin.id.startsWith('modbus') && scalarFields(resParsed.fields).length}
+        <dl class="fieldlist">
+          {#each scalarFields(resParsed.fields) as [k, v] (k)}
+            <div>
+              <dt>{k}</dt>
+              <dd class="mono">{String(v)}</dd>
+            </div>
+          {/each}
+        </dl>
       {/if}
     {/if}
   </div>
@@ -318,6 +381,31 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 0.75rem 1rem;
+  }
+  .head {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .proto {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    color: var(--muted);
+  }
+  .fieldlist {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.3rem 1rem;
+    margin: 0.5rem 0 0;
+  }
+  .fieldlist dt {
+    color: var(--muted);
+    font-size: 0.8em;
+  }
+  .fieldlist dd {
+    margin: 0;
   }
   .send-row {
     display: flex;

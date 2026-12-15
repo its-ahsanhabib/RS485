@@ -331,7 +331,7 @@ describe('ACCEPTANCE: replaying a saved capture reproduces the live plot', () =>
       startedAt: new Date(wallOrigin + t0).toISOString(), // millisecond precision, as in the file
       frames: frames.map((f, i) => toCaptureFrame(f, decoded[i] ?? null)),
     };
-    expect(validateDocument({ schema: 'rs485kit/1', captures: [capture] })).toEqual([]);
+    expect(validateDocument({ schema: 'rs485kit/2', captures: [capture] })).toEqual([]);
     // REPLAY path: from the JSON text, with no port and no live state
     const replay = buildReplayStore(JSON.parse(JSON.stringify(capture)), map);
 

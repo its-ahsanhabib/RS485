@@ -1,6 +1,7 @@
 import type { BusSettings } from '../transport/types';
 import type { DataType, WordOrder } from '../decode/dataTypes';
 import type { RegisterTableName } from '../decode/registerMap';
+import type { CustomProtocolDef } from '../protocols/custom';
 
 /** Records as they appear in the rs485kit/1 JSON format (see docs/JSON_FORMAT.md). */
 export interface Packet {
@@ -71,8 +72,8 @@ export interface Capture {
   frames: CaptureFrame[];
 }
 
-export const SCHEMA_ID = 'rs485kit/1';
-export const CURRENT_VERSION = 1;
+export const SCHEMA_ID = 'rs485kit/2';
+export const CURRENT_VERSION = 2;
 
 export interface Rs485Doc {
   schema: typeof SCHEMA_ID;
@@ -82,7 +83,15 @@ export interface Rs485Doc {
   registerMaps?: RegisterMap[];
   pollJobs?: PollJob[];
   captures?: Capture[];
+  /** JSON-defined protocols (added in rs485kit/2). */
+  customProtocols?: CustomProtocolDef[];
 }
 
-export type Section = 'packets' | 'registerMaps' | 'pollJobs' | 'captures';
-export const SECTIONS: readonly Section[] = ['packets', 'registerMaps', 'pollJobs', 'captures'];
+export type Section = 'packets' | 'registerMaps' | 'pollJobs' | 'captures' | 'customProtocols';
+export const SECTIONS: readonly Section[] = [
+  'packets',
+  'registerMaps',
+  'pollJobs',
+  'captures',
+  'customProtocols',
+];

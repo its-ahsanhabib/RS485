@@ -83,7 +83,11 @@
             {id}
             class="mono"
             type="text"
-            inputmode={p.type === 'integer' ? 'numeric' : undefined}
+            inputmode={p.type === 'integer'
+              ? 'numeric'
+              : p.type === 'number'
+                ? 'decimal'
+                : undefined}
             bind:value={raw[name]}
             placeholder={p['x-placeholder'] ?? ''}
             spellcheck="false"

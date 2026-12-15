@@ -1,4 +1,6 @@
+import { modbusAscii } from './modbusAscii';
 import { modbusRtu } from './modbusRtu';
+import { pelcoD, pelcoP } from './pelcoD';
 import type { ProtocolPlugin } from './types';
 
 const plugins = new Map<string, ProtocolPlugin>();
@@ -22,3 +24,6 @@ export function listProtocols(): ProtocolPlugin[] {
 
 // Built-in protocols: one line each. See docs/PROTOCOL_PLUGINS.md.
 registerProtocol(modbusRtu);
+registerProtocol(modbusAscii);
+registerProtocol(pelcoD);
+registerProtocol(pelcoP);

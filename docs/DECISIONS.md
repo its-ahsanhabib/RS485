@@ -285,3 +285,53 @@ Choices made where the spec was open, newest last.
 - **A uPlot detail worth knowing:** it leaves the shared canvas text alignment centred after drawing
   axes, so custom drawing must set `textAlign` explicitly (the direct labels were drawn over the lines
   until I did).
+
+## Phase 7
+
+- **Plugin interface additions:** `expectsResponse(req)` (one-way protocols and broadcasts: send, don't
+  wait; replaces the hard-coded "slave 0" test in the exchange engine), a `number` field type and
+  `maxLength` for the generated form.
+- **Builder is protocol-driven.** A picker lists whatever the registry holds (built-ins and custom);
+  each protocol keeps its own form while you switch, and the whole set is auto-saved with the draft.
+  "Edit" on a saved packet opens it with its own protocol. One-way protocols hide timeout, retries
+  and echo handling. The old single-form draft from earlier versions is still read.
+- **Modbus ASCII reuses Modbus RTU** instead of duplicating it: build = RTU build, drop the CRC, add LRC
+  and line coding; parse = decode to the equivalent RTU frame, reuse that parser, map byte spans
+  back onto the text. Same fields, same exceptions, same pairing. The demo "Modbus ASCII slave"
+  assembles request lines with the delimiter framer and, like a real slave, stays silent on a bad LRC
+  (it didn't at first: found by a test).
+- **Delimiter framer** (`framing/delimiterFramer.ts`): start/end markers, chunks split anywhere (even
+  inside CR LF), noise reported rather than lost, a new start marker inside an unfinished frame wins,
+  overlong runs abandoned.
+- **Pelco-D/P:** one shared action table; Pelco-P addresses are the 0–31 wire value. Published example
+  frames (stop, pan, tilt, zoom, presets) are tests. The checksum is the sum (D) / XOR (P) of the
+  documented byte ranges.
+- **DMX512 is a mode, not a plugin** (no request/response frames). 250000 8N2, BREAK via `setSignals`
+  held for a configurable time (default 1 ms; the standard asks for ≥ 88 µs, browsers can't time
+  less), then start code + 1–512 slots at a chosen rate, capped to what the line allows (≈ 42 Hz for 512
+  slots). BREAK and packet go out as one unit through the shared request queue, so nothing slips
+  between them. DMX packets are not logged in the Terminal (30 × 513 bytes a second would bury it).
+  The serial settings apply at port open, so the page offers "Use DMX settings" only while
+  disconnected. Marked experimental in the UI: many adapters can't produce a BREAK. The universe,
+  slot count, rate and BREAK are saved with the other settings.
+- **Custom protocols are fixed-layout.** Every frame has the same size and layout (header, fields at
+  fixed offsets, checksum, footer). That keeps the form, builder and decoder simple and checkable;
+  variable-length payloads and length-prefix fields are out of scope. Requests and responses share one
+  definition. Field types: uint/int (1–6 bytes, so values stay exact in JavaScript), float32/64, ascii,
+  bytes; either byte order. Checksums: none, sum8, xor8, crc8 (poly 0x07), crc16-modbus, crc16-ccitt
+  (CCITT-FALSE), each tested against its published check value for "123456789".
+- **Format bump to `rs485kit/2`** (custom protocols travel with the data): schema constant, new
+  `customProtocols` section with strict structure checks plus the same semantic checks as the editor,
+  Dexie schema version 2 (new table), and the first real migration (1 → 2, stamping only). Tested with a
+  real v1 file (import, convert, export identical) and in the browser. Exports are always v2.
+- **Merging custom protocols:** the id is what packets refer to, so a clashing different definition is
+  added under a new id and the incoming packets are re-pointed at it (never overwriting, never
+  silently changing what a packet means).
+- **Registry stays in step with the database** (`watchCustomProtocols`): a live query registers, replaces
+  and unregisters plugins after every save, delete or import, so every list updates at once. Invalid
+  stored definitions are skipped with a message instead of breaking startup.
+- **Found by the browser test and fixed:** `PortSettings` decided "custom baud" once at creation, so
+  changing the baud rate from another page (DMX) left the dropdown blank; it is now derived, and 250000 is
+  a preset. Also, an abortable-sleep helper that added an abort listener per call and never removed
+  it (a slow leak in long polling sessions) is replaced by one shared helper that does.
+- **Bundle:** now ~204 KB gzipped.

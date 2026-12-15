@@ -312,7 +312,7 @@ describe('recording into IndexedDB', () => {
     const cap = (await loadCapture(db, id))!;
     expect(cap.frames).toEqual(frames);
     expect(rec.batches).toBeLessThanOrEqual(Math.ceil(1234 / 200) + 1);
-    expect(validateDocument({ schema: 'rs485kit/1', captures: [cap] })).toEqual([]);
+    expect(validateDocument({ schema: 'rs485kit/2', captures: [cap] })).toEqual([]);
     expect(captureToCsv(cap).split('\r\n').length).toBe(1234 + 2); // header + frames + trailing empty
   });
 });

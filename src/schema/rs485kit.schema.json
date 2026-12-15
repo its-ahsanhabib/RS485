@@ -1,32 +1,87 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "RS485 Toolkit export, format rs485kit/1",
+  "title": "RS485 Toolkit export, format rs485kit/2",
   "type": "object",
   "required": ["schema"],
   "additionalProperties": false,
   "properties": {
-    "schema": { "const": "rs485kit/1" },
-    "exportedAt": { "type": "string", "format": "date-time" },
-    "bus": { "$ref": "#/definitions/bus" },
-    "packets": { "type": "array", "items": { "$ref": "#/definitions/packet" } },
-    "registerMaps": { "type": "array", "items": { "$ref": "#/definitions/registerMap" } },
-    "pollJobs": { "type": "array", "items": { "$ref": "#/definitions/pollJob" } },
-    "captures": { "type": "array", "items": { "$ref": "#/definitions/capture" } }
+    "schema": {
+      "const": "rs485kit/2"
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bus": {
+      "$ref": "#/definitions/bus"
+    },
+    "packets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/packet"
+      }
+    },
+    "registerMaps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/registerMap"
+      }
+    },
+    "pollJobs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/pollJob"
+      }
+    },
+    "captures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/capture"
+      }
+    },
+    "customProtocols": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/customProtocol"
+      }
+    }
   },
   "definitions": {
-    "id": { "type": "string", "minLength": 1 },
-    "timestamp": { "type": "string", "format": "date-time" },
-    "hex": { "type": "string", "pattern": "^(?:[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2})*)?$" },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "hex": {
+      "type": "string",
+      "pattern": "^(?:[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2})*)?$"
+    },
     "bus": {
       "type": "object",
       "required": ["baudRate", "dataBits", "parity", "stopBits"],
       "additionalProperties": false,
       "properties": {
-        "baudRate": { "type": "integer", "minimum": 50, "maximum": 4000000 },
-        "dataBits": { "enum": [7, 8] },
-        "parity": { "enum": ["none", "even", "odd"] },
-        "stopBits": { "enum": [1, 2] },
-        "interFrameMs": { "type": ["number", "null"], "minimum": 0 }
+        "baudRate": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 4000000
+        },
+        "dataBits": {
+          "enum": [7, 8]
+        },
+        "parity": {
+          "enum": ["none", "even", "odd"]
+        },
+        "stopBits": {
+          "enum": [1, 2]
+        },
+        "interFrameMs": {
+          "type": ["number", "null"],
+          "minimum": 0
+        }
       }
     },
     "packet": {
@@ -34,16 +89,40 @@
       "required": ["id", "name", "protocol", "fields", "hex", "createdAt", "updatedAt"],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "name": { "type": "string" },
-        "protocol": { "type": "string", "minLength": 1 },
-        "fields": { "type": "object" },
-        "hex": { "$ref": "#/definitions/hex" },
-        "tags": { "type": "array", "items": { "type": "string" } },
-        "notes": { "type": "string" },
-        "folder": { "type": "string" },
-        "createdAt": { "$ref": "#/definitions/timestamp" },
-        "updatedAt": { "$ref": "#/definitions/timestamp" }
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fields": {
+          "type": "object"
+        },
+        "hex": {
+          "$ref": "#/definitions/hex"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "createdAt": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/definitions/timestamp"
+        }
       }
     },
     "registerMapEntry": {
@@ -51,17 +130,45 @@
       "required": ["slave", "table", "reg", "name", "type"],
       "additionalProperties": false,
       "properties": {
-        "slave": { "type": "integer", "minimum": 0, "maximum": 255 },
-        "table": { "enum": ["holding", "input", "coils", "discrete"] },
-        "reg": { "type": "integer", "minimum": 0, "maximum": 65535 },
-        "name": { "type": "string" },
-        "type": { "enum": ["u16", "i16", "u32", "i32", "f32", "f64", "bitfield", "ascii"] },
-        "wordOrder": { "enum": ["ABCD", "BADC", "CDAB", "DCBA"] },
-        "scale": { "type": "number" },
-        "offset": { "type": "number" },
-        "unit": { "type": "string" },
-        "plot": { "type": "boolean" },
-        "length": { "type": "integer", "minimum": 1, "maximum": 125 }
+        "slave": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "table": {
+          "enum": ["holding", "input", "coils", "discrete"]
+        },
+        "reg": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": ["u16", "i16", "u32", "i32", "f32", "f64", "bitfield", "ascii"]
+        },
+        "wordOrder": {
+          "enum": ["ABCD", "BADC", "CDAB", "DCBA"]
+        },
+        "scale": {
+          "type": "number"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "plot": {
+          "type": "boolean"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 125
+        }
       }
     },
     "registerMap": {
@@ -69,9 +176,18 @@
       "required": ["id", "name", "entries"],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "name": { "type": "string" },
-        "entries": { "type": "array", "items": { "$ref": "#/definitions/registerMapEntry" } }
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/registerMapEntry"
+          }
+        }
       }
     },
     "pollJob": {
@@ -79,17 +195,49 @@
       "required": ["id", "name", "slave", "fc", "start", "count"],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "name": { "type": "string" },
-        "slave": { "type": "integer", "minimum": 1, "maximum": 255 },
-        "fc": { "enum": [1, 2, 3, 4] },
-        "start": { "type": "integer", "minimum": 0, "maximum": 65535 },
-        "count": { "type": "integer", "minimum": 1, "maximum": 65536 },
-        "maxPerRequest": { "type": "integer", "minimum": 1 },
-        "intervalMs": { "type": "integer", "minimum": 0 },
-        "timeoutMs": { "type": "integer", "minimum": 1 },
-        "retries": { "type": "integer", "minimum": 0 },
-        "registerMapId": { "type": ["string", "null"] }
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slave": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "fc": {
+          "enum": [1, 2, 3, 4]
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "maxPerRequest": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "intervalMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "registerMapId": {
+          "type": ["string", "null"]
+        }
       }
     },
     "captureFrame": {
@@ -97,14 +245,31 @@
       "required": ["t", "dir", "hex"],
       "additionalProperties": false,
       "properties": {
-        "t": { "type": "number", "minimum": 0 },
-        "dir": { "enum": ["tx", "rx", "bus"] },
-        "hex": { "$ref": "#/definitions/hex" },
-        "crcOk": { "type": "boolean" },
-        "protocol": { "type": "string" },
-        "kind": { "type": "string" },
-        "pairId": { "type": "string" },
-        "decoded": { "type": "object" }
+        "t": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dir": {
+          "enum": ["tx", "rx", "bus"]
+        },
+        "hex": {
+          "$ref": "#/definitions/hex"
+        },
+        "crcOk": {
+          "type": "boolean"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "pairId": {
+          "type": "string"
+        },
+        "decoded": {
+          "type": "object"
+        }
       }
     },
     "capture": {
@@ -112,11 +277,154 @@
       "required": ["id", "name", "bus", "startedAt", "frames"],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/definitions/id" },
-        "name": { "type": "string" },
-        "bus": { "$ref": "#/definitions/bus" },
-        "startedAt": { "$ref": "#/definitions/timestamp" },
-        "frames": { "type": "array", "items": { "$ref": "#/definitions/captureFrame" } }
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "bus": {
+          "$ref": "#/definitions/bus"
+        },
+        "startedAt": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/captureFrame"
+          }
+        }
+      }
+    },
+    "looseHex": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-fxX, \\t]*$"
+    },
+    "customField": {
+      "type": "object",
+      "required": ["name", "offset", "length", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "type": {
+          "enum": ["uint", "int", "float", "ascii", "bytes"]
+        },
+        "endian": {
+          "enum": ["big", "little"]
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "default": {
+          "type": ["number", "string"]
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "customProtocol": {
+      "type": "object",
+      "required": ["id", "name", "framing", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,39}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "framing": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": ["fixed", "delimiter", "gap"]
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024
+            },
+            "gapMs": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "header": {
+          "$ref": "#/definitions/looseHex"
+        },
+        "footer": {
+          "$ref": "#/definitions/looseHex"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/customField"
+          }
+        },
+        "checksum": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": ["none", "sum8", "xor8", "crc16-modbus", "crc16-ccitt", "crc8"]
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "endian": {
+              "enum": ["big", "little"]
+            }
+          }
+        },
+        "response": {
+          "type": "boolean"
+        }
       }
     }
   }

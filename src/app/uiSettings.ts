@@ -7,7 +7,15 @@ export interface UiSettings {
   bannerDismissed: boolean;
 }
 
-export const MODES = ['terminal', 'builder', 'poller', 'sniffer', 'plot', 'library'] as const;
+export const MODES = [
+  'terminal',
+  'builder',
+  'poller',
+  'sniffer',
+  'plot',
+  'dmx',
+  'library',
+] as const;
 export type ModeId = (typeof MODES)[number];
 
 export const MODE_LABELS: Record<ModeId, string> = {
@@ -16,6 +24,7 @@ export const MODE_LABELS: Record<ModeId, string> = {
   poller: 'Poller',
   sniffer: 'Sniffer',
   plot: 'Plot',
+  dmx: 'DMX (exp.)',
   library: 'Library',
 };
 

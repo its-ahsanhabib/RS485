@@ -9,12 +9,15 @@
   import SnifferView from './modes/sniffer/SnifferView.svelte';
   import PlotView from './modes/plot/PlotView.svelte';
   import LibraryView from './modes/library/LibraryView.svelte';
+  import DmxView from './modes/dmx/DmxView.svelte';
   import { watchSerialDevices } from './app/connection';
   import { initStore } from './store/state.svelte';
+  import { watchCustomProtocols } from './store/customProtocols.svelte';
   import { startBuilderPersistence } from './modes/builder/persist.svelte';
   import { startPollerPersistence } from './modes/poller/poller.svelte';
   import { startSnifferPersistence } from './modes/sniffer/sniffer.svelte';
   import { attachPlotSources, startPlotPersistence } from './modes/plot/plot.svelte';
+  import { startDmxPersistence } from './modes/dmx/dmx.svelte';
   import Toasts from './ui/Toasts.svelte';
   import ConfirmDialog from './ui/ConfirmDialog.svelte';
   import { startActivityTracking } from './app/requestQueue';
@@ -25,14 +28,17 @@
   startActivityTracking();
   attachPlotSources();
   watchSerialDevices();
-  void initStore().then(() =>
-    Promise.all([
-      startBuilderPersistence(),
-      startPollerPersistence(),
-      startSnifferPersistence(),
-      startPlotPersistence(),
-    ]),
-  );
+  void initStore()
+    .then(() => watchCustomProtocols())
+    .then(() =>
+      Promise.all([
+        startBuilderPersistence(),
+        startPollerPersistence(),
+        startSnifferPersistence(),
+        startPlotPersistence(),
+        startDmxPersistence(),
+      ]),
+    );
 
   const views = {
     terminal: TerminalView,
@@ -40,6 +46,7 @@
     poller: PollerView,
     sniffer: SnifferView,
     plot: PlotView,
+    dmx: DmxView,
     library: LibraryView,
   };
   const View = $derived(views[app.mode]);

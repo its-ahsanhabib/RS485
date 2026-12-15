@@ -3,7 +3,8 @@ import { lrc } from './lrc';
 
 export { crc16Modbus, crc16ModbusBytes, hasValidCrc16Modbus } from './crc16modbus';
 export { lrc } from './lrc';
-export { sum8, xor8 } from './checksum8';
+export { sum8, xor8, crc8 } from './checksum8';
+export { crc16Ccitt } from './crc16ccitt';
 
 export type ChecksumKind = 'none' | 'crc16-modbus' | 'lrc';
 

@@ -734,6 +734,7 @@ export const modbusRtu: ProtocolPlugin = {
   parse,
   checkIntegrity,
   pair,
+  expectsResponse: (req) => req.fields.slave !== 0, // a broadcast is not answered
   gapThresholdMs,
   expectedResponseLength,
 };

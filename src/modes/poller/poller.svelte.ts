@@ -3,6 +3,7 @@ import { app } from '../../app/state.svelte';
 import { request } from '../../app/exchange';
 import { getDb, getSetting, setSetting } from '../../store/db';
 import { Emitter } from '../../util/emitter';
+import { abortableSleep } from '../../util/sleep';
 import { throttled } from '../../util/throttle';
 import { modbusRtu } from '../../protocols/modbusRtu';
 import { collectSamples, type PollSample } from './pollRows';
@@ -61,18 +62,7 @@ const deps: PollerDeps = {
       signal: o.signal,
       onOutcome: o.onOutcome,
     }),
-  sleep: (ms, signal) =>
-    new Promise<void>((resolve) => {
-      const t = setTimeout(resolve, ms);
-      signal.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(t);
-          resolve();
-        },
-        { once: true },
-      );
-    }),
+  sleep: abortableSleep,
 };
 
 export function startPolling(job: PollJob): string | null {

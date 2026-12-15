@@ -37,7 +37,7 @@ export interface ParseContext {
 export type ShowWhen = Record<string, number[] | { not: number[] }>;
 
 export interface PropSchema {
-  type: 'integer' | 'string' | 'boolean';
+  type: 'integer' | 'number' | 'string' | 'boolean';
   title?: string;
   description?: string;
   minimum?: number;
@@ -50,6 +50,8 @@ export interface PropSchema {
   /** Only show (and require) this field when another field has one of these values. */
   'x-showWhen'?: ShowWhen;
   'x-placeholder'?: string;
+  /** Longest text accepted for a string. */
+  maxLength?: number;
 }
 
 /** The JSON-Schema subset the builder form understands. See docs/PROTOCOL_PLUGINS.md. */
@@ -70,6 +72,11 @@ export interface ProtocolPlugin {
   checkIntegrity(frame: Uint8Array): boolean;
   /** Does `res` answer `req`? */
   pair?(req: ParsedFrame, res: ParsedFrame): boolean;
+  /**
+   * Does this request get an answer? `false` for one-way protocols (Pelco) and broadcasts: the
+   * exchange sends it and does not wait. Default: yes.
+   */
+  expectsResponse?(req: ParsedFrame): boolean;
   /** Silence that separates two frames on the bus. */
   gapThresholdMs?(bus: BusSettings): number;
   /**

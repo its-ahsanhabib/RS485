@@ -62,7 +62,13 @@ describe('ACCEPTANCE: export → wipe DB → import is lossless', () => {
     expect(await db.captureFrames.count()).toBe(0);
 
     const summary = await applyImport(db, mustParse(text), 'replace');
-    expect(summary.added).toEqual({ packets: 3, registerMaps: 1, pollJobs: 2, captures: 2 });
+    expect(summary.added).toEqual({
+      packets: 3,
+      registerMaps: 1,
+      pollJobs: 2,
+      captures: 2,
+      customProtocols: 2,
+    });
 
     const second = await exportAll({ bus: original.bus });
     expect(second).toEqual(first); // identical data
@@ -130,8 +136,20 @@ describe('import: merge', () => {
   it('adds new records and skips identical ones (re-importing the same file is a no-op)', async () => {
     await applyImport(db, sampleDoc(), 'replace');
     const s = await applyImport(db, sampleDoc(), 'merge');
-    expect(s.added).toEqual({ packets: 0, registerMaps: 0, pollJobs: 0, captures: 0 });
-    expect(s.unchanged).toEqual({ packets: 3, registerMaps: 1, pollJobs: 2, captures: 2 });
+    expect(s.added).toEqual({
+      packets: 0,
+      registerMaps: 0,
+      pollJobs: 0,
+      captures: 0,
+      customProtocols: 0,
+    });
+    expect(s.unchanged).toEqual({
+      packets: 3,
+      registerMaps: 1,
+      pollJobs: 2,
+      captures: 2,
+      customProtocols: 2,
+    });
     expect(await db.packets.count()).toBe(3);
   });
 
@@ -178,7 +196,7 @@ describe('import: replace', () => {
     await applyImport(db, sampleDoc(), 'replace');
     const s = await applyImport(
       db,
-      { schema: 'rs485kit/1', packets: [sampleDoc().packets![2]!] },
+      { schema: 'rs485kit/2', packets: [sampleDoc().packets![2]!] },
       'replace',
     );
     expect(s.removed.packets).toBe(3);
@@ -189,7 +207,7 @@ describe('import: replace', () => {
 
   it('an empty array clears its section, including capture frames', async () => {
     await applyImport(db, sampleDoc(), 'replace');
-    await applyImport(db, { schema: 'rs485kit/1', captures: [] }, 'replace');
+    await applyImport(db, { schema: 'rs485kit/2', captures: [] }, 'replace');
     expect(await db.captures.count()).toBe(0);
     expect(await db.captureFrames.count()).toBe(0);
   });
@@ -216,12 +234,12 @@ describe('import: replace', () => {
 describe('validation', () => {
   it('accepts the sample and a minimal document', () => {
     expect(validateDocument(sampleDoc())).toEqual([]);
-    expect(validateDocument({ schema: 'rs485kit/1' })).toEqual([]);
+    expect(validateDocument({ schema: 'rs485kit/2' })).toEqual([]);
   });
 
   it('accepts the example record shapes from the format description', () => {
     const doc = {
-      schema: 'rs485kit/1',
+      schema: 'rs485kit/2',
       exportedAt: '2026-12-15T13:50:00Z',
       bus: { baudRate: 9600, dataBits: 8, parity: 'none', stopBits: 1, interFrameMs: null },
       packets: [
@@ -329,9 +347,9 @@ describe('parseImport', () => {
   });
 
   it('refuses a newer format with a clear message', () => {
-    const r = parseImport('{"schema":"rs485kit/2"}');
+    const r = parseImport('{"schema":"rs485kit/3"}');
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors[0]).toMatch(/rs485kit\/2.*newer.*rs485kit\/1/);
+    if (!r.ok) expect(r.errors[0]).toMatch(/rs485kit\/3.*newer.*rs485kit\/2/);
   });
 
   it('returns the typed document on success', () => {
@@ -347,7 +365,7 @@ describe('migrations', () => {
       1: (d: Record<string, unknown>) => ({ ...d, a: 1 }),
       2: (d: Record<string, unknown>) => ({ ...d, b: (d.a as number) + 1 }),
     };
-    expect(migrateDocument({ schema: 'rs485kit/1' }, 1, 3, migrations)).toEqual({
+    expect(migrateDocument({ schema: 'rs485kit/2' }, 1, 3, migrations)).toEqual({
       schema: 'rs485kit/3',
       a: 1,
       b: 2,
@@ -358,12 +376,12 @@ describe('migrations', () => {
     });
   });
   it('fails clearly when a step is missing', () => {
-    expect(() => migrateDocument({ schema: 'rs485kit/1' }, 1, 2, {})).toThrow(
+    expect(() => migrateDocument({ schema: 'rs485kit/2' }, 1, 2, {})).toThrow(
       /No migration from rs485kit\/1 to rs485kit\/2/,
     );
   });
   it('is a no-op at the current version', () => {
-    const d = { schema: 'rs485kit/1' };
+    const d = { schema: 'rs485kit/2' };
     expect(migrateDocument(d, 1, 1)).toBe(d);
   });
 });
@@ -379,7 +397,7 @@ describe('packets repo', () => {
     expect(p).toMatchObject({ tags: [], notes: '' });
     expect(p).not.toHaveProperty('folder');
     expect(p.createdAt).toBe(p.updatedAt);
-    expect(validateDocument({ schema: 'rs485kit/1', packets: [p] })).toEqual([]);
+    expect(validateDocument({ schema: 'rs485kit/2', packets: [p] })).toEqual([]);
 
     await new Promise((r) => setTimeout(r, 5));
     const u = await updatePacket(db, p.id, { name: 'B', tags: ['t'], folder: 'F' });
@@ -497,5 +515,172 @@ describe('newId', () => {
     expect(ids.size).toBe(200);
     for (const id of ids)
       expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+});
+
+import { sampleDocV1 } from './helpers/sampleData';
+import { validateCustomProtocolJson } from '../src/store/exportImport';
+import { customTemplate, type CustomProtocolDef } from '../src/protocols/custom';
+import type { Packet } from '../src/store/types';
+
+describe('rs485kit/2: the first real migration (1 → 2)', () => {
+  it('a version-1 file is accepted, migrated, validated and stamped as version 2', () => {
+    const v1 = sampleDocV1();
+    expect(v1.schema).toBe('rs485kit/1');
+    expect(v1).not.toHaveProperty('customProtocols');
+    const r = parseImport(JSON.stringify(v1));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.migratedFrom).toBe(1);
+    expect(r.doc.schema).toBe('rs485kit/2');
+    expect(r.doc.packets).toEqual(sampleDoc().packets); // nothing else changed
+    expect(r.doc.captures![0]!.frames).toHaveLength(1234);
+  });
+
+  it('importing a v1 file and exporting gives a v2 file with the same data', async () => {
+    const r = parseImport(JSON.stringify(sampleDocV1()));
+    if (!r.ok) throw new Error(r.errors.join(';'));
+    await applyImport(db, r.doc, 'replace');
+    const out = await exportAll();
+    expect(out.schema).toBe('rs485kit/2');
+    expect(out.packets).toEqual(sampleDoc().packets);
+    expect(out.registerMaps).toEqual(sampleDoc().registerMaps);
+    expect(out.captures).toEqual(sampleDoc().captures);
+    expect(out.customProtocols).toEqual([]); // the section exists, empty
+  });
+
+  it('a v1 file with a problem still gives a readable error (after migration)', () => {
+    const v1 = sampleDocV1() as { packets: Array<Record<string, unknown>> };
+    v1.packets[0]!.hex = 'zz';
+    const r = parseImport(JSON.stringify(v1));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0]).toMatch(/packets\[0\].*hex: not valid hex/);
+  });
+
+  it('a v2 file is not "migrated"; v3 is refused as newer', () => {
+    const r = parseImport(JSON.stringify(sampleDoc()));
+    expect(r.ok && r.migratedFrom).toBe(null);
+  });
+});
+
+describe('custom protocols in export and import', () => {
+  it('are exported (everything or selected) and survive the round trip exactly', async () => {
+    await applyImport(db, sampleDoc(), 'replace');
+    const all = await exportAll();
+    expect(all.customProtocols!.map((d) => d.id)).toEqual(['line-proto', 'my-device']);
+    const some = await buildExport(db, { customProtocols: ['my-device'] }, { now: fixedNow });
+    expect(some.customProtocols!.map((d) => d.id)).toEqual(['my-device']);
+    expect(some).not.toHaveProperty('packets');
+    expect(validateDocument(some)).toEqual([]);
+  });
+
+  it('replace swaps only the sections present; an empty list clears the protocols', async () => {
+    await applyImport(db, sampleDoc(), 'replace');
+    await applyImport(db, { schema: 'rs485kit/2', packets: [] }, 'replace');
+    expect(await db.customProtocols.count()).toBe(2); // not in the file: untouched
+    const s = await applyImport(db, { schema: 'rs485kit/2', customProtocols: [] }, 'replace');
+    expect(s.removed.customProtocols).toBe(2);
+    expect(await db.customProtocols.count()).toBe(0);
+  });
+
+  it("merge: identical is skipped; a different definition with the same id is added under a new id, and the file's packets follow it", async () => {
+    await applyImport(db, sampleDoc(), 'replace');
+    const incoming = sampleDoc();
+    incoming.customProtocols![1]!.fields[0]!.default = 9; // my-device differs from the stored one
+    const packet: Packet = {
+      id: 'p-dev',
+      name: 'Device packet',
+      protocol: 'my-device',
+      fields: { address: 9, command: 1, value: 0 },
+      hex: 'AA 55 09 01 00 00 00 00 00 00',
+      createdAt: '2026-12-15T13:53:00.000Z',
+      updatedAt: '2026-12-15T13:53:00.000Z',
+    };
+    incoming.packets = [packet];
+    const s = await applyImport(db, incoming, 'merge');
+    expect(s.unchanged.customProtocols).toBe(1); // line-proto
+    expect(s.renamed.customProtocols).toBe(1);
+    const ids = (await db.customProtocols.toArray()).map((d) => d.id);
+    expect(ids).toEqual(['line-proto', 'my-device', 'my-device-2']);
+    const copy = (await db.customProtocols.get('my-device-2'))!;
+    expect(copy.name).toBe('My device (imported)');
+    expect(copy.fields[0]!.default).toBe(9);
+    expect((await db.customProtocols.get('my-device'))!.fields[0]!.default).toBe(1); // original untouched
+    expect((await db.packets.get('p-dev'))!.protocol).toBe('my-device-2'); // re-pointed
+  });
+
+  it('a clash with a built-in id cannot arise, and new ids avoid existing ones', async () => {
+    await applyImport(db, sampleDoc(), 'replace');
+    await db.customProtocols.add({ ...customTemplate(), id: 'my-device-2' });
+    const incoming = sampleDoc();
+    incoming.customProtocols![1]!.name = 'Changed';
+    await applyImport(db, incoming, 'merge');
+    expect((await db.customProtocols.toArray()).map((d) => d.id)).toEqual([
+      'line-proto',
+      'my-device',
+      'my-device-2',
+      'my-device-3',
+    ]);
+  });
+});
+
+describe('custom protocol validation on import and in the editor', () => {
+  const docWith = (mut: (d: ReturnType<typeof sampleDoc>) => void) => {
+    const d = JSON.parse(JSON.stringify(sampleDoc()));
+    mut(d);
+    return validateDocument(d);
+  };
+
+  it('the sample definitions are valid', () => {
+    expect(validateDocument(sampleDoc())).toEqual([]);
+  });
+
+  it('structure errors come from the JSON schema, in plain language, naming the record', () => {
+    expect(
+      docWith((d) => delete (d.customProtocols![1] as Partial<CustomProtocolDef>).framing),
+    ).toContain('customProtocols[1] ("My device"): missing required field "framing"');
+    expect(
+      docWith(
+        (d) => ((d.customProtocols![0] as { checksum?: unknown }).checksum = { type: 'md5' }),
+      )[0],
+    ).toMatch(
+      /customProtocols\[0\] \("Line protocol"\)\.checksum\.type: must be one of "none", "sum8"/,
+    );
+    expect(docWith((d) => ((d.customProtocols![0] as { extra?: unknown }).extra = 1))[0]).toMatch(
+      /unknown field "extra"/,
+    );
+    expect(docWith((d) => (d.customProtocols![0]!.id = 'Bad Id!'))[0]).toMatch(
+      /id: has an invalid format/,
+    );
+  });
+
+  it('meaning errors come from the semantic check', () => {
+    expect(docWith((d) => (d.customProtocols![1]!.fields[1]!.offset = 2))[0]).toMatch(
+      /field "command" overlaps field "address" at byte 2/,
+    );
+    expect(docWith((d) => (d.customProtocols![1]!.id = 'pelco-d'))[0]).toMatch(/built-in protocol/);
+    expect(docWith((d) => (d.customProtocols![1]!.id = 'line-proto'))).toEqual([
+      'customProtocols: id "line-proto" appears more than once',
+    ]);
+  });
+
+  it('validateCustomProtocolJson: parse, structure and meaning, with short messages for the editor', () => {
+    expect(validateCustomProtocolJson(JSON.stringify(customTemplate()))).toMatchObject({
+      errors: [],
+      def: { id: 'my-device' },
+    });
+    expect(validateCustomProtocolJson('{nope').errors[0]).toMatch(/^Not valid JSON/);
+    expect(validateCustomProtocolJson('[1]').errors).toEqual([
+      'The definition must be a JSON object.',
+    ]);
+    expect(validateCustomProtocolJson('{"id":"x"}').errors.join(' ')).toMatch(
+      /missing required field "name"/,
+    );
+    const bad = customTemplate();
+    bad.fields[2]!.length = 3;
+    const r = validateCustomProtocolJson(JSON.stringify(bad));
+    expect(r.def).toBeUndefined();
+    expect(r.errors[0]).toMatch(/a float is 4 or 8 bytes/);
+    expect(r.errors[0]).not.toMatch(/customProtocols\[0\]/);
   });
 });

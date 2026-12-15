@@ -1,13 +1,16 @@
 import { getDb, getSetting, setSetting } from '../../store/db';
-import { defaultRaw, type RawFields } from '../../protocols/schemaForm';
 import { modbusRtu } from '../../protocols/modbusRtu';
+import { getProtocol } from '../../protocols/registry';
+import type { RawFields } from '../../protocols/schemaForm';
 import { DATA_TYPES, WORD_ORDERS } from '../../decode/dataTypes';
-import { builder } from './state.svelte';
+import { builder, normalizeRaw } from './state.svelte';
 
 const KEY = 'builderDraft';
 
 interface Draft {
-  raw: RawFields;
+  protocolId: string;
+  /** Forms of every protocol, including the current one. */
+  raws: Record<string, RawFields>;
   timeoutMs: number;
   retries: number;
   stripEcho: boolean;
@@ -18,7 +21,8 @@ interface Draft {
 }
 
 const snapshot = (): Draft => ({
-  raw: { ...builder.raw },
+  protocolId: builder.protocolId,
+  raws: { ...$state.snapshot(builder.raws), [builder.protocolId]: { ...builder.raw } },
   timeoutMs: builder.timeoutMs,
   retries: builder.retries,
   stripEcho: builder.stripEcho,
@@ -29,15 +33,22 @@ const snapshot = (): Draft => ({
 });
 
 /** Take what a saved draft says, ignoring anything that doesn't look right. */
-export function applyDraft(d: Partial<Draft> | undefined): void {
+export function applyDraft(d: (Partial<Draft> & { raw?: RawFields }) | undefined): void {
   if (!d || typeof d !== 'object') return;
-  const defaults = defaultRaw(modbusRtu.fieldsSchema);
-  const raw: RawFields = { ...defaults };
-  for (const [k, def] of Object.entries(defaults)) {
-    const v = d.raw?.[k];
-    if (typeof v === typeof def) raw[k] = v as string | boolean;
+  // drafts from before the protocol picker had a single `raw` for Modbus RTU
+  const saved: Record<string, RawFields> = { ...(d.raws ?? {}) };
+  if (d.raw && !saved[modbusRtu.id]) saved[modbusRtu.id] = d.raw;
+
+  const id =
+    typeof d.protocolId === 'string' && getProtocol(d.protocolId) ? d.protocolId : modbusRtu.id;
+  builder.raws = {};
+  for (const [pid, raw] of Object.entries(saved)) {
+    const plugin = getProtocol(pid);
+    if (plugin && pid !== id) builder.raws[pid] = normalizeRaw(plugin.fieldsSchema, raw);
   }
-  builder.raw = raw;
+  builder.protocolId = id;
+  builder.raw = normalizeRaw(getProtocol(id)!.fieldsSchema, saved[id]);
+
   if (Number.isFinite(d.timeoutMs)) builder.timeoutMs = d.timeoutMs!;
   if (Number.isFinite(d.retries)) builder.retries = d.retries!;
   if (typeof d.stripEcho === 'boolean') builder.stripEcho = d.stripEcho;

@@ -1,10 +1,17 @@
 import { Emitter } from '../util/emitter';
 import { ModbusSlaveSim } from './modbusSlaveSim';
 import { BusTraffic, type BusTrafficOptions } from './busTraffic';
+import {
+  ASCII_DELIMITERS,
+  asciiToRtu,
+  checkIntegrity as asciiCheck,
+  rtuToAscii,
+} from '../protocols/modbusAscii';
+import { DelimiterFramer } from '../framing/delimiterFramer';
 import type { RxChunk, Transport, TransportCloseInfo } from './transport';
 import type { BusSettings } from './types';
 
-export type MockMode = 'loopback' | 'modbus' | 'bus';
+export type MockMode = 'loopback' | 'modbus' | 'modbus-ascii' | 'bus';
 
 export interface MockOptions {
   mode?: MockMode;
@@ -22,6 +29,7 @@ export interface MockOptions {
  * In-memory fake port for tests and the Demo port.
  * - `loopback`: every written byte comes straight back.
  * - `modbus`: a scripted Modbus RTU slave answers requests.
+ * - `modbus-ascii`: the same slave, speaking Modbus ASCII (`:` … LRC CR LF).
  * - `bus`: a master and two slaves talk to each other on their own (for trying the Sniffer).
  */
 export class MockTransport implements Transport {
@@ -44,6 +52,7 @@ export class MockTransport implements Transport {
   private now: () => number;
   private traffic: BusTraffic | null = null;
   private trafficOpts: MockOptions['traffic'];
+  private asciiFramer: DelimiterFramer | null = null;
 
   constructor(opts: MockOptions = {}) {
     this.mode = opts.mode ?? 'loopback';
@@ -59,7 +68,9 @@ export class MockTransport implements Transport {
       ? 'Demo (loopback)'
       : this.mode === 'modbus'
         ? 'Demo (Modbus slave)'
-        : 'Demo (bus traffic)';
+        : this.mode === 'modbus-ascii'
+          ? 'Demo (Modbus ASCII slave)'
+          : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -91,6 +102,20 @@ export class MockTransport implements Transport {
     const copy = bytes.slice();
     this.written.push(copy);
     if (this.mode === 'bus') return; // the bus conversation is independent of what we write
+    if (this.mode === 'modbus-ascii') {
+      // writes may split a frame anywhere: assemble lines before answering
+      this.asciiFramer ??= new DelimiterFramer({
+        ...ASCII_DELIMITERS,
+        onFrame: (frame) => {
+          // a bad LRC, a garbled line or another unit address: a real slave stays silent
+          const rtu = asciiCheck(frame) ? asciiToRtu(frame) : null;
+          const res = rtu ? this.slave.handle(rtu) : null;
+          if (res) this.inject(rtuToAscii(res));
+        },
+      });
+      this.asciiFramer.push(copy);
+      return;
+    }
     const reply = this.mode === 'loopback' ? copy.slice() : this.slave.handle(copy);
     if (reply) this.inject(reply);
   }
@@ -137,6 +162,7 @@ export class MockTransport implements Transport {
     this.opened = false;
     this.traffic?.stop();
     this.traffic = null;
+    this.asciiFramer = null;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     this.closeE.emit(info);

@@ -4,6 +4,7 @@ import schema from '../schema/rs485kit.schema.json';
 import type { RS485DB } from './db';
 import { loadCapture, saveCapture } from './repo';
 import { newId } from '../util/id';
+import { BUILTIN_IDS, validateCustomDefinition, type CustomProtocolDef } from '../protocols/custom';
 import type { BusSettings } from '../transport/types';
 import {
   CURRENT_VERSION,
@@ -23,7 +24,7 @@ type AddFormats = (ajv: Ajv) => Ajv;
 const addFormats = ((addFormatsModule as unknown as { default?: AddFormats }).default ??
   addFormatsModule) as unknown as AddFormats;
 
-const ajv = addFormats(new Ajv({ allErrors: true, strict: true }));
+const ajv = addFormats(new Ajv({ allErrors: true, strict: true, allowUnionTypes: true }));
 const validateSchema = ajv.compile(schema);
 
 const MAX_REPORTED_ERRORS = 20;
@@ -91,6 +92,12 @@ export function validateDocument(doc: unknown): string[] {
     }
   }
   if (problems.length === 0) problems.push(...duplicateIdProblems(doc as Rs485Doc));
+  if (problems.length === 0) {
+    ((doc as Rs485Doc).customProtocols ?? []).forEach((def, i) => {
+      for (const msg of validateCustomDefinition(def))
+        problems.push(`customProtocols[${i}] ("${def.name}"): ${msg}`);
+    });
+  }
   if (problems.length > MAX_REPORTED_ERRORS) {
     const extra = problems.length - MAX_REPORTED_ERRORS;
     problems.length = MAX_REPORTED_ERRORS;
@@ -115,7 +122,11 @@ function duplicateIdProblems(doc: Rs485Doc): string[] {
 
 /** `MIGRATIONS[n]` turns a version-n document into version n+1 (and sets its `schema` string). */
 export type Migration = (doc: Record<string, unknown>) => Record<string, unknown>;
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+  // rs485kit/1 → 2: the format only gained an optional `customProtocols` section, so a version-1
+  // document is already a valid version-2 document once it is stamped (done by migrateDocument).
+  1: (doc) => ({ ...doc }),
+};
 
 export function migrateDocument(
   doc: Record<string, unknown>,
@@ -192,6 +203,7 @@ export const EXPORT_ALL: ExportSelection = {
   registerMaps: 'all',
   pollJobs: 'all',
   captures: 'all',
+  customProtocols: 'all',
 };
 
 export interface ExportOptions {
@@ -236,6 +248,12 @@ export async function buildExport(
     (ids) => db.pollJobs.bulkGet(ids),
   );
 
+  doc.customProtocols = await pick(
+    selection.customProtocols,
+    () => db.customProtocols.toArray(),
+    (ids) => db.customProtocols.bulkGet(ids),
+  );
+
   const capSel = selection.captures;
   if (capSel !== undefined) {
     const ids =
@@ -259,7 +277,13 @@ export function serializeDocument(doc: Rs485Doc): string {
 
 export type ImportMode = 'merge' | 'replace';
 export type Counts = Record<Section, number>;
-const zero = (): Counts => ({ packets: 0, registerMaps: 0, pollJobs: 0, captures: 0 });
+const zero = (): Counts => ({
+  packets: 0,
+  registerMaps: 0,
+  pollJobs: 0,
+  captures: 0,
+  customProtocols: 0,
+});
 
 export interface ImportSummary {
   mode: ImportMode;
@@ -324,6 +348,41 @@ export async function applyImport(
         await db.captures.clear();
         await db.captureFrames.clear();
       }
+      if (doc.customProtocols) {
+        summary.removed.customProtocols = await db.customProtocols.count();
+        await db.customProtocols.clear();
+      }
+    }
+
+    // Custom protocols first: a protocol's id is what packets refer to. If an incoming definition
+    // clashes with a different stored one it is added under a new id, and the packets of this same
+    // file are re-pointed at it, so they keep using the definition they were exported with.
+    const protoRemap = new Map<string, string>();
+    const taken = new Set<string>([
+      ...BUILTIN_IDS,
+      ...(doc.customProtocols ?? []).map((d) => d.id),
+    ]);
+    for (const def of doc.customProtocols ?? []) {
+      const existing = mode === 'merge' ? await db.customProtocols.get(def.id) : undefined;
+      if (!existing) {
+        await db.customProtocols.add(structuredClone(def));
+        summary.added.customProtocols++;
+      } else if (stableStringify(existing) === stableStringify(def)) {
+        summary.unchanged.customProtocols++;
+      } else {
+        let n = 2;
+        let id = `${def.id}-${n}`;
+        while (taken.has(id) || (await db.customProtocols.get(id))) id = `${def.id}-${++n}`;
+        taken.add(id);
+        await db.customProtocols.add({
+          ...structuredClone(def),
+          id,
+          name: `${def.name} (imported)`,
+        });
+        protoRemap.set(def.id, id);
+        summary.renamed.customProtocols++;
+        summary.added.customProtocols++;
+      }
     }
 
     const mapIdRemap = new Map<string, string>();
@@ -355,9 +414,12 @@ export async function applyImport(
       }
     };
 
+    const incomingPackets = (doc.packets ?? []).map((p) =>
+      protoRemap.has(p.protocol) ? { ...p, protocol: protoRemap.get(p.protocol)! } : p,
+    );
     await mergeTable<Packet>(
       'packets',
-      doc.packets,
+      incomingPackets,
       (id) => db.packets.get(id),
       (r) => db.packets.add(r),
     );
@@ -404,5 +466,28 @@ export function countRecords(doc: Rs485Doc): Counts {
     registerMaps: doc.registerMaps?.length ?? 0,
     pollJobs: doc.pollJobs?.length ?? 0,
     captures: doc.captures?.length ?? 0,
+    customProtocols: doc.customProtocols?.length ?? 0,
   };
+}
+
+/**
+ * Check the text of a single custom-protocol definition (what the editor holds). Returns the
+ * parsed definition when it is fine, otherwise plain-language problems. Never throws.
+ */
+export function validateCustomProtocolJson(text: string): {
+  def?: CustomProtocolDef;
+  errors: string[];
+} {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch (e) {
+    return { errors: [`Not valid JSON: ${e instanceof Error ? e.message : String(e)}`] };
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    return { errors: ['The definition must be a JSON object.'] };
+  const errors = validateDocument({ schema: SCHEMA_ID, customProtocols: [raw] }).map((m) =>
+    m.replace(/^customProtocols\[0\](?: \("[^"]*"\))?\.?:?\s*/, '').replace(/^\./, ''),
+  );
+  return errors.length ? { errors } : { def: raw as CustomProtocolDef, errors: [] };
 }

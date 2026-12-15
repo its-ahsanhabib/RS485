@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Capture, CaptureFrame, Packet, PollJob, RegisterMap } from './types';
+import type { CustomProtocolDef } from '../protocols/custom';
 
 /** Captures are stored as a small row plus chunks of frames, so recording can append cheaply. */
 export type CaptureRow = Omit<Capture, 'frames'> & { frameCount: number };
@@ -21,6 +22,7 @@ export class RS485DB extends Dexie {
   pollJobs!: Table<PollJob, string>;
   captures!: Table<CaptureRow, string>;
   captureFrames!: Table<FrameChunk, [string, number]>;
+  customProtocols!: Table<CustomProtocolDef, string>;
   settings!: Table<SettingRow, string>;
 
   constructor(name = 'rs485kit') {
@@ -33,11 +35,20 @@ export class RS485DB extends Dexie {
       captureFrames: '[captureId+seq]',
       settings: 'key',
     });
+    // v2 (rs485kit/2): JSON-defined protocols
+    this.version(2).stores({ customProtocols: 'id, name' });
   }
 
   /** Every table that holds user data (everything except `settings`). */
   get dataTables(): Table[] {
-    return [this.packets, this.registerMaps, this.pollJobs, this.captures, this.captureFrames];
+    return [
+      this.packets,
+      this.registerMaps,
+      this.pollJobs,
+      this.captures,
+      this.captureFrames,
+      this.customProtocols,
+    ];
   }
 }
 

@@ -17,6 +17,7 @@ import { performExchange, type ExchangeResult } from '../src/protocols/exchange'
 import { modbusRtu } from '../src/protocols/modbusRtu';
 import { runExclusive } from '../src/app/requestQueue';
 import { MockTransport } from '../src/transport/mock';
+import { abortableSleep } from '../src/util/sleep';
 import { DEFAULT_BUS } from '../src/transport/types';
 import type { PollJob } from '../src/store/types';
 import { appendChecksum } from '../src/crc';
@@ -204,11 +205,7 @@ async function rig(opts: { latencyMs?: number; chunkSize?: number | null } = {})
           now,
         }),
       ),
-    sleep: (ms, signal) =>
-      new Promise<void>((resolve) => {
-        const t = setTimeout(resolve, ms);
-        signal.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
-      }),
+    sleep: abortableSleep,
   };
   return { transport, deps, log, io };
 }
@@ -420,8 +417,7 @@ describe('Poller against the mock slave', () => {
     let i = 0;
     const deps: PollerDeps = {
       now: () => Date.now(),
-      sleep: (ms, signal) =>
-        new Promise<void>((r) => (setTimeout(r, ms), signal.addEventListener('abort', () => r()))),
+      sleep: abortableSleep,
       request: async () => results[i++ % 2] as ExchangeResult,
     };
     const poller = new Poller(job({ count: 4, maxPerRequest: 2, intervalMs: 1000 }), deps);

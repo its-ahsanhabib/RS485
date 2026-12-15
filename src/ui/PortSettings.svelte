@@ -11,15 +11,17 @@
 
   let { disabled = false }: { disabled?: boolean } = $props();
 
-  let custom = $state(!BAUD_PRESETS.includes(app.bus.baudRate));
+  /** The user picked "Custom…" (also true whenever the baud rate isn't a preset, e.g. set by another page). */
+  let pickedCustom = $state(false);
+  const custom = $derived(pickedCustom || !BAUD_PRESETS.includes(app.bus.baudRate));
 
   function onBaudSelect(e: Event) {
     const v = (e.currentTarget as HTMLSelectElement).value;
     if (v === 'custom') {
-      custom = true;
+      pickedCustom = true;
       return;
     }
-    custom = false;
+    pickedCustom = false;
     app.bus.baudRate = Number(v);
     persistUi();
   }

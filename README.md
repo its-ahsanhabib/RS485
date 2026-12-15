@@ -4,7 +4,7 @@ A client-side web app for testing RS485 devices and protocols (Modbus RTU first)
 [Web Serial API](https://developer.mozilla.org/docs/Web/API/Web_Serial_API). No backend: your data
 stays in the browser (IndexedDB) and moves between machines only through JSON export/import.
 
-> Status: early development (phase 6: plotting). See `prompt.md` for the roadmap.
+> Status: early development (phase 7: more protocols). See `prompt.md` for the roadmap.
 
 ## What works today
 
@@ -30,7 +30,11 @@ stays in the browser (IndexedDB) and moves between machines only through JSON ex
   responses through a register map; one panel per unit on a shared time axis, legend toggles,
   10 s / 1 min / 10 min / all windows, auto or fixed Y, pause, zoom and pan, cursor readout, CSV and
   PNG export, and offline replay of saved captures. Handles 8 series at 10 Hz for 10 minutes at 60 fps.
-- **Demo port** (no hardware): loopback, a scripted Modbus RTU slave, or a live-looking bus conversation for the Sniffer.
+- More protocols: Modbus ASCII, Pelco-D and Pelco-P (one-way), a DMX512 universe sender with a 512-channel
+  slider grid (experimental: needs an adapter that can send a BREAK), and **custom protocols** described
+  in JSON (framing, header, fields, checksum) from which the Builder form and decoder are generated;
+  they are saved and exported with everything else (format `rs485kit/2`; v1 files still import).
+- **Demo port** (no hardware): loopback, a scripted Modbus RTU slave, or a Modbus ASCII slave, or a live-looking bus conversation for the Sniffer.
 
 ## Browser support
 
