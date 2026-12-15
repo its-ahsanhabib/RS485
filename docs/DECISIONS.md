@@ -399,3 +399,31 @@ Choices made where the spec was open, newest last.
 - **Baud limit 4 → 12 Mbaud**, with presets for PROFIBUS/DMX rates (45450, 93750, 187500, 500000, 1.5M … 12M).
   Whether a USB adapter reaches these is a hardware question.
 - **Tests:** 561 (was 534): CRC vectors, baud range, finders, a stub protocol sniffed end to end.
+
+## Phase 10: DNP3 (serial)
+
+- **Layers** (`src/protocols/dnp3/`): `link.ts` (05 64 framing, 16-byte blocks each with CRC-16/DNP, control
+  byte, a `probeLinkFrame` for the length finder), `application.ts` (transport segments, application
+  header, IIN bits, object headers with start-stop/count/all ranges and index prefixes, decoding of the
+  common groups: binary input g1/g2, binary output g10, CROB g12, counters g20-22, analog g30/g32, time
+  g50-52, class data g60), `index.ts` (the `ProtocolPlugin`).
+- **Published vector:** the "reset link states" frame `05 64 05 C0 01 00 00 04 E9 21` (master 1024 →
+  outstation 1) is built byte for byte and its header CRC is checked in the tests.
+- **Builder:** integrity poll, class 0 / class 1-3 event reads, binary/analog/counter reads, confirm,
+  restarts, enable/disable unsolicited, delay measurement, three link-layer requests, and a custom
+  function + object-header hex message. Requests only: the builder never makes responses.
+- **Sniffer:** found by the length field (a bad header CRC resynchronises; a bad data CRC keeps the
+  frame, marked BAD). Decodes link/transport/application; long fragments are reassembled to show the
+  function on the last segment; responses pair by application sequence and swapped addresses.
+- **Mock outstation** (`Demo: DNP3 outstation`, address 10): answers link status/reset/test and READs of
+  binary, analog, counter and class 0 data; event classes are empty; unsupported functions set IIN2
+  bit 0; broadcasts get no answer. A poll round-trips through `performExchange`.
+- **Not done yet, deliberately:** the register-style Poller for DNP3 (the poller is built around Modbus
+  register maps; an integrity/event poll is available through the Builder's send + repeat for now) and
+  an outstation simulator of the Modbus-slave kind. Confirmed-data link retries, secure authentication
+  (g120) and file transfer objects are out of scope. Only point types listed above are decoded; others
+  stop decoding and say which object was not understood.
+- **Honest limit:** no real DNP3 device or capture was available. Only the one published frame and the
+  CRC-16/DNP vectors are external checks; the rest is written from the standard and cross-checked by
+  round trips, so a real capture from an outstation is still the best next test.
+- **Tests:** 579 (was 561).

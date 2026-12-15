@@ -61,7 +61,13 @@ export interface CustomProtocolDef {
   response?: boolean;
 }
 
-export const BUILTIN_IDS: readonly string[] = ['modbus-rtu', 'modbus-ascii', 'pelco-d', 'pelco-p'];
+export const BUILTIN_IDS: readonly string[] = [
+  'modbus-rtu',
+  'modbus-ascii',
+  'pelco-d',
+  'pelco-p',
+  'dnp3',
+];
 export const MAX_FRAME = 1024;
 export const CHECKSUM_TYPES: readonly CustomChecksumType[] = [
   'none',

@@ -1,3 +1,4 @@
+import { dnp3 } from './dnp3';
 import { modbusAscii } from './modbusAscii';
 import { modbusRtu } from './modbusRtu';
 import { pelcoD, pelcoP } from './pelcoD';
@@ -27,3 +28,4 @@ registerProtocol(modbusRtu);
 registerProtocol(modbusAscii);
 registerProtocol(pelcoD);
 registerProtocol(pelcoP);
+registerProtocol(dnp3);

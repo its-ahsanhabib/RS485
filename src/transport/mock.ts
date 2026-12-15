@@ -1,5 +1,6 @@
 import { Emitter } from '../util/emitter';
 import { ModbusSlaveSim } from './modbusSlaveSim';
+import { Dnp3Outstation } from './dnp3Outstation';
 import { BusTraffic, DemoMaster, type BusTrafficOptions } from './busTraffic';
 import {
   ASCII_DELIMITERS,
@@ -11,7 +12,7 @@ import { DelimiterFramer } from '../framing/delimiterFramer';
 import type { RxChunk, Transport, TransportCloseInfo } from './transport';
 import type { BusSettings } from './types';
 
-export type MockMode = 'loopback' | 'modbus' | 'modbus-ascii' | 'bus' | 'master';
+export type MockMode = 'loopback' | 'modbus' | 'modbus-ascii' | 'bus' | 'master' | 'dnp3';
 
 export interface MockOptions {
   mode?: MockMode;
@@ -30,6 +31,7 @@ export interface MockOptions {
  * - `loopback`: every written byte comes straight back.
  * - `modbus`: a scripted Modbus RTU slave answers requests.
  * - `modbus-ascii`: the same slave, speaking Modbus ASCII (`:` … LRC CR LF).
+ * - `dnp3`: a DNP3 outstation (address 10) answers polls.
  * - `master`: a pretend master polls whoever listens (to try the Simulator); what we write is recorded.
  * - `bus`: a master and two slaves talk to each other on their own (for trying the Sniffer).
  */
@@ -55,6 +57,7 @@ export class MockTransport implements Transport {
   private master: DemoMaster | null = null;
   private trafficOpts: MockOptions['traffic'];
   private asciiFramer: DelimiterFramer | null = null;
+  private readonly outstation = new Dnp3Outstation();
 
   constructor(opts: MockOptions = {}) {
     this.mode = opts.mode ?? 'loopback';
@@ -72,9 +75,11 @@ export class MockTransport implements Transport {
         ? 'Demo (Modbus slave)'
         : this.mode === 'modbus-ascii'
           ? 'Demo (Modbus ASCII slave)'
-          : this.mode === 'master'
-            ? 'Demo (master polling you)'
-            : 'Demo (bus traffic)';
+          : this.mode === 'dnp3'
+            ? 'Demo (DNP3 outstation)'
+            : this.mode === 'master'
+              ? 'Demo (master polling you)'
+              : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -124,6 +129,11 @@ export class MockTransport implements Transport {
         },
       });
       this.asciiFramer.push(copy);
+      return;
+    }
+    if (this.mode === 'dnp3') {
+      const answer = this.outstation.handle(copy);
+      if (answer) this.inject(answer);
       return;
     }
     const reply = this.mode === 'loopback' ? copy.slice() : this.slave.handle(copy);

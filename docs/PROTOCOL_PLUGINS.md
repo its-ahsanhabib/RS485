@@ -153,6 +153,12 @@ sizes, defaults and options outside their range, bad hex and clashes with built-
 messages (the same ones appear when importing a file). The editor's _Try it_ panel builds a sample frame
 and decodes pasted bytes with the field values and byte spans.
 
+## DNP3 (`src/protocols/dnp3/`)
+
+A multi-file plugin: link, application and the plugin itself. `parse` decodes one link frame; the
+sniffer analyzer (`dnp3Sniffer.ts`) reassembles segments. Add object types in `application.ts` (`SIZES`
+and `decodeValue`).
+
 ## Sniffer protocols
 
 Separate from `ProtocolPlugin`: a `SnifferProtocol` (`src/modes/sniffer/snifferProtocols.ts`) says how to
