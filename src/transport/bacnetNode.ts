@@ -35,6 +35,11 @@ export class BacnetNode {
   private readonly vendorId: number;
   private readonly name: string;
   private queue: Uint8Array[] = [];
+  /** The objects besides the Device, by object id: their name and present value. */
+  private readonly objects = new Map<number, { name: string; present: number[] }>([
+    [makeObjectId(2, 1), { name: 'Room temperature', present: appReal(21.5) }],
+    [makeObjectId(5, 1), { name: 'Fan enable', present: appEnumerated(0) }],
+  ]);
 
   constructor(opts: BacnetNodeOptions = {}) {
     this.mac = opts.mac ?? 5;
@@ -128,7 +133,7 @@ export class BacnetNode {
       // Reject: unrecognized service (reason 9)
       return reply([0x60, invoke, 9]);
     }
-    // ReadProperty: [0] object id, [1] property
+    // ReadProperty: [0] object id, [1] property, optional [2] array index
     const p = npdu.at + 4; // type/flags, max apdu, invoke id, service choice
     const o = readTag(data, p);
     const pr = o ? readTag(data, o.end) : null;
@@ -138,26 +143,46 @@ export class BacnetNode {
       0;
     let prop = 0;
     for (let i = 0; i < pr.length; i++) prop = prop * 256 + data[pr.at + i]!;
-    const value = this.property(id, prop);
-    if (!value) {
-      const known = id === makeObjectId(8, this.deviceInstance) || id === makeObjectId(2, 1);
-      // Error: class property / unknown-property (32), or class object / unknown-object (31)
-      return reply(
-        known
-          ? [0x50, invoke, 0x0c, 0x91, 0x02, 0x91, 32]
-          : [0x50, invoke, 0x0c, 0x91, 0x01, 0x91, 31],
-      );
+    const ix = readTag(data, pr.end);
+    let index: number | undefined;
+    if (ix && ix.context && ix.number === 2 && ix.kind === 'data') {
+      index = 0;
+      for (let i = 0; i < ix.length; i++) index = index * 256 + data[ix.at + i]!;
     }
+    const error = (cls: number, code: number) => reply([0x50, invoke, 0x0c, 0x91, cls, 0x91, code]);
+    const known = id === makeObjectId(8, this.deviceInstance) || this.objects.has(id);
+    // Error classes: object (1) / unknown-object (31); property (2) / unknown-property (32),
+    // invalid-array-index (42), property-is-not-an-array (50)
+    if (!known) return error(1, 31);
+    let value: number[] | null;
+    if (id === makeObjectId(8, this.deviceInstance) && prop === 76) {
+      const list = this.objectList();
+      if (index === undefined) value = list.flatMap((x) => appObjectId(x >>> 22, x & 0x3fffff));
+      else if (index === 0) value = appUnsigned(list.length);
+      else if (index <= list.length)
+        value = appObjectId(list[index - 1]! >>> 22, list[index - 1]! & 0x3fffff);
+      else return error(2, 42);
+    } else {
+      value = this.property(id, prop);
+      if (value && index !== undefined) return error(2, 50);
+    }
+    if (!value) return error(2, 32);
     return reply([
       0x30,
       invoke,
       0x0c,
       ...ctxObjectId(0, id >>> 22, id & 0x3fffff),
       ...ctxUnsigned(1, prop),
+      ...(index === undefined ? [] : ctxUnsigned(2, index)),
       0x3e,
       ...value,
       0x3f,
     ]);
+  }
+
+  /** The device's object-list: the device itself, then the objects it holds. */
+  private objectList(): number[] {
+    return [makeObjectId(8, this.deviceInstance), ...this.objects.keys()];
   }
 
   private property(id: number, prop: number): number[] | null {
@@ -186,10 +211,12 @@ export class BacnetNode {
           return null;
       }
     }
-    if (id === makeObjectId(2, 1)) {
-      if (prop === 85) return appReal(21.5);
-      if (prop === 77) return text('Room temperature');
-      if (prop === 117) return appEnumerated(62); // degrees-celsius
+    const obj = this.objects.get(id);
+    if (obj) {
+      if (prop === 85) return obj.present;
+      if (prop === 77) return text(obj.name);
+      if (prop === 79) return appEnumerated(id >>> 22);
+      if (prop === 117 && id >>> 22 === 2) return appEnumerated(62); // degrees-celsius
     }
     return null;
   }

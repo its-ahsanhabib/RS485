@@ -405,6 +405,14 @@ function service(
   return { text: raw, fields };
 }
 
+/** The error class and code of an Error PDU (two enumerated values), when they are there. */
+function errorFields(b: Uint8Array, p: number): Record<string, unknown> {
+  const c = readTag(b, p);
+  const e = c ? readTag(b, c.end) : null;
+  if (!c || !e || c.context || e.context || c.number !== 9 || e.number !== 9) return {};
+  return { errorClass: uint(b, c.at, c.length), errorCode: uint(b, e.at, e.length) };
+}
+
 export function parseApdu(b: Uint8Array, at: number): Apdu | null {
   if (at >= b.length) return null;
   const first = b[at]!;
@@ -492,7 +500,7 @@ export function parseApdu(b: Uint8Array, at: number): Apdu | null {
         service: svc,
         serviceName: CONFIRMED_SERVICES[svc] ?? `service ${svc}`,
         text: renderTags(b, at + 3),
-        fields: { invokeId: b[at + 1]! },
+        fields: { invokeId: b[at + 1]!, ...errorFields(b, at + 3) },
       });
     }
     case 6:

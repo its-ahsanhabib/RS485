@@ -77,6 +77,7 @@ const shown = new Set([
   'objectType',
   'objectInstance',
   'property',
+  'arrayIndex',
   'value',
   'priority',
   'invokeId',

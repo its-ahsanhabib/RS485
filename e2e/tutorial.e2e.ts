@@ -273,10 +273,15 @@ describe('Tutorial', () => {
     await waitText(app.page, '192.168.1.51:47808');
     const t = await bodyText(app.page);
     expect(t).toContain('192.168.1.50:47808');
-    const buttons = await app.page.$$('table[aria-label="Devices found"] button');
-    await buttons[1]!.click();
+    await app.page.click('table[aria-label="Devices found"] tbody tr:nth-child(2) button');
     await click(app.page, 'Send');
     await waitText(app.page, 'RS485 Toolkit demo 2');
+    await click(app.page, 'List objects');
+    await waitText(app.page, 'Fan enable', 20_000);
+    expect(await bodyText(app.page)).toContain('Room temperature');
+    await app.page.click('table[aria-label="Objects found"] tbody tr:nth-child(2) button');
+    await click(app.page, 'Send');
+    await waitText(app.page, '21.5');
     await fill(app.page, 'Peer address', '192.168.1.99');
     await click(app.page, 'Send');
     await waitText(app.page, /Timeout/i, 15_000);

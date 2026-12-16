@@ -612,6 +612,18 @@ _…ReadProperty (invoke 0) device,1002 object-name = "RS485 Toolkit demo 2"_.
 🧪 **Try it:** the **Peer address** field is where the datagram goes. Type `192.168.1.99` (nobody lives
 there) and send: you get a **timeout**, exactly as with a real address nobody answers.
 
+▶️ **See what a device holds.** Press **List objects** in the first row. The app reads the device's
+**object-list**, one object at a time, then each object's name.
+
+✅ **You should see** "Objects of device 1001" with three rows: `device,1001`, `analog-value,1` ("Room
+temperature") and `binary-value,1` ("Fan enable"). Press **Read value** on the analog-value row, then
+**Send**: the answer is `present-value = 21.5`.
+
+💡 One object at a time is deliberate. Real devices can hold thousands of objects, far more than fits in one
+answer. Asking for element 0 gives the count, and elements 1, 2, 3… give the objects, so every answer is
+small and the device never has to split it into segments. In the Builder you can do the same by hand: set
+**Property** to `object-list` and **Array index** to `0`, `1`, `2`…
+
 🧠 **Check yourself:** why is Who-Is a broadcast but ReadProperty is not?
 <details><summary>Answer</summary>With Who-Is you do not yet know who is there, so you ask everyone. ReadProperty is a question to one device you already know, so it goes to that device only.</details>
 

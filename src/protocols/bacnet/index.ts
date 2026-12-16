@@ -132,6 +132,16 @@ export const bacnetFieldsSchema: FieldsSchema = {
       'x-options': opts(PROPERTIES),
       'x-showWhen': { message: IDS(7, 8, 9) },
     },
+    arrayIndex: {
+      type: 'integer',
+      title: 'Array index (-1 = whole property)',
+      minimum: -1,
+      maximum: 4194303,
+      default: -1,
+      description:
+        'Read one element of an array property. For the object-list, 0 is the number of objects and 1, 2, 3… are the objects.',
+      'x-showWhen': { message: IDS(7) },
+    },
     value: { type: 'number', title: 'Value', default: 0, 'x-showWhen': { message: IDS(8, 9) } },
     priority: {
       type: 'integer',
@@ -195,6 +205,7 @@ export function buildService(
     i: int(f, 'objectInstance', 0, 4194303, 1001),
     p: int(f, 'property', 0, 4194303, 77),
     invoke: int(f, 'invokeId', 0, 255, 0),
+    index: int(f, 'arrayIndex', -1, 4194303, -1),
   });
   switch (message) {
     case 4:
@@ -222,7 +233,7 @@ export function buildService(
         expectReply: false,
       };
     case 7: {
-      const { t, i, p, invoke } = prop();
+      const { t, i, p, invoke, index } = prop();
       return {
         data: [
           ...LOCAL_NPDU_REPLY,
@@ -232,6 +243,7 @@ export function buildService(
           0x0c,
           ...ctxObjectId(0, t, i),
           ...ctxUnsigned(1, p),
+          ...(index >= 0 ? ctxUnsigned(2, index) : []),
         ],
         expectReply: true,
       };

@@ -50,7 +50,10 @@ node tools/bridge/rs485-bridge.mjs --udp-send udp://192.168.1.255:47808
 In the app press **Network**, choose **BACnet/IP** under "The device speaks", and connect. Then in
 **Builder → BACnet/IP** press **Find devices (Who-Is)**: devices that answer are listed with their
 address, device instance and vendor id. **Read name** fills a ReadProperty (the device's object name) for
-that device; press **Send**.
+that device; press **Send**. **List objects** reads the device's object-list (what it holds: inputs,
+outputs, values…) and each object's name; **Read value** on a row fills a ReadProperty of its present value.
+The list is read one element at a time (ReadProperty with an array index: element 0 is the count), so no
+answer needs segmentation, and a missing answer is asked for once more before it counts as a failure.
 
 - Every datagram between page and bridge carries a 6-byte **peer address** (IPv4 + port) in front, so the
   page knows who answered and can talk to one device. All zeros means the bridge default (`--udp-send`).

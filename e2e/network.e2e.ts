@@ -238,11 +238,31 @@ describe('BACnet/IP', () => {
     expect(t).toMatch(/1001/);
     expect(t).toMatch(/1002/);
     // the second row's "Read name"
-    const buttons = await app.page.$$('table[aria-label="Devices found"] button');
-    expect(buttons).toHaveLength(2);
-    await buttons[1]!.click();
+    await app.page.click('table[aria-label="Devices found"] tbody tr:nth-child(2) button');
     await click(app.page, 'Send');
     await waitText(app.page, 'RS485 Toolkit demo 2');
+    expectNoErrors(app);
+    await app.close();
+  });
+
+  it('demo devices: List objects reads the object-list with names, Read value fills the form', async () => {
+    const app = await openApp(browser);
+    await openDemo(app.page, 'bacnet-ip');
+    await nav(app.page, 'Builder');
+    await clickTab(app.page, 'BACnet/IP');
+    await click(app.page, 'Find devices (Who-Is)');
+    await waitText(app.page, '192.168.1.51:47808');
+    await click(app.page, 'List objects'); // the first device
+    await waitText(app.page, 'Fan enable', 20_000);
+    const t = await bodyText(app.page);
+    expect(t).toContain('Objects of device 1001');
+    expect(t).toContain('Room temperature');
+    expect(t).toContain('binary-value');
+    expect(t).toContain('3 objects');
+    // Read value on the analog-value row asks for its present value
+    await app.page.click('table[aria-label="Objects found"] tbody tr:nth-child(2) button');
+    await click(app.page, 'Send');
+    await waitText(app.page, '21.5');
     expectNoErrors(app);
     await app.close();
   });
