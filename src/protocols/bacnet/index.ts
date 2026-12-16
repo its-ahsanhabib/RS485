@@ -54,7 +54,7 @@ const IDS = (...v: number[]) => v;
 const opts = (m: Record<number, string>) =>
   Object.entries(m).map(([v, label]) => ({ value: Number(v), label }));
 
-const fieldsSchema: FieldsSchema = {
+export const bacnetFieldsSchema: FieldsSchema = {
   type: 'object',
   properties: {
     dest: {
@@ -174,17 +174,22 @@ const int = (f: Record<string, unknown>, k: string, lo: number, hi: number, d: n
   return v;
 };
 
-function build(f: Record<string, unknown>): Uint8Array {
-  const dest = int(f, 'dest', 0, 255, 255);
-  const src = int(f, 'src', 0, 254, 1);
-  const message = int(f, 'message', 0, 10, 4);
-  const frame = (type: number, data?: number[]) =>
-    buildMstpFrame({ type, dest, src, data: data ? Uint8Array.from(data) : undefined });
-  const hexData = () => {
-    const r = parseHex(String(f.data ?? ''));
-    if (r.error) throw new FieldError('data', r.error);
-    return [...r.bytes];
-  };
+const hexData = (f: Record<string, unknown>): number[] => {
+  const r = parseHex(String(f.data ?? ''));
+  if (r.error) throw new FieldError('data', r.error);
+  return [...r.bytes];
+};
+
+export const bacnetInt = int;
+
+/**
+ * NPDU + APDU bytes for the application messages (4 Who-Is … 10 custom), shared by MS/TP and BACnet/IP.
+ * `expectReply` says whether the message is a confirmed request.
+ */
+export function buildService(
+  f: Record<string, unknown>,
+  message: number,
+): { data: number[]; expectReply: boolean } {
   const prop = () => ({
     t: int(f, 'objectType', 0, 1023, 8),
     i: int(f, 'objectInstance', 0, 4194303, 1001),
@@ -192,43 +197,44 @@ function build(f: Record<string, unknown>): Uint8Array {
     invoke: int(f, 'invokeId', 0, 255, 0),
   });
   switch (message) {
-    case 0:
-      return frame(0);
-    case 1:
-      return frame(1);
-    case 2:
-      return frame(2);
-    case 3:
-      return frame(3, hexData());
     case 4:
-      return frame(6, [...GLOBAL_NPDU, 0x10, 0x08]);
+      return { data: [...GLOBAL_NPDU, 0x10, 0x08], expectReply: false };
     case 5: {
       const lo = int(f, 'lowLimit', 0, 4194303, 0);
       const hi = int(f, 'highLimit', 0, 4194303, 4194303);
       if (lo > hi) throw new FieldError('lowLimit', 'Low limit is above the high limit');
-      return frame(6, [...GLOBAL_NPDU, 0x10, 0x08, ...ctxUnsigned(0, lo), ...ctxUnsigned(1, hi)]);
+      return {
+        data: [...GLOBAL_NPDU, 0x10, 0x08, ...ctxUnsigned(0, lo), ...ctxUnsigned(1, hi)],
+        expectReply: false,
+      };
     }
     case 6:
-      return frame(6, [
-        ...GLOBAL_NPDU,
-        0x10,
-        0x00,
-        ...appObjectId(8, int(f, 'deviceInstance', 0, 4194303, 1001)),
-        ...appUnsigned(1476),
-        ...appEnumerated(3),
-        ...appUnsigned(int(f, 'vendorId', 0, 65535, 15)),
-      ]);
+      return {
+        data: [
+          ...GLOBAL_NPDU,
+          0x10,
+          0x00,
+          ...appObjectId(8, int(f, 'deviceInstance', 0, 4194303, 1001)),
+          ...appUnsigned(1476),
+          ...appEnumerated(3),
+          ...appUnsigned(int(f, 'vendorId', 0, 65535, 15)),
+        ],
+        expectReply: false,
+      };
     case 7: {
       const { t, i, p, invoke } = prop();
-      return frame(5, [
-        ...LOCAL_NPDU_REPLY,
-        0x00,
-        0x05,
-        invoke,
-        0x0c,
-        ...ctxObjectId(0, t, i),
-        ...ctxUnsigned(1, p),
-      ]);
+      return {
+        data: [
+          ...LOCAL_NPDU_REPLY,
+          0x00,
+          0x05,
+          invoke,
+          0x0c,
+          ...ctxObjectId(0, t, i),
+          ...ctxUnsigned(1, p),
+        ],
+        expectReply: true,
+      };
     }
     case 8:
     case 9: {
@@ -238,22 +244,48 @@ function build(f: Record<string, unknown>): Uint8Array {
       if (message === 9 && (!Number.isInteger(value) || value < 0))
         throw new FieldError('value', 'An enumerated value is a whole number ≥ 0');
       const prio = int(f, 'priority', 0, 16, 0);
-      return frame(5, [
-        ...LOCAL_NPDU_REPLY,
-        0x00,
-        0x05,
-        invoke,
-        0x0f,
-        ...ctxObjectId(0, t, i),
-        ...ctxUnsigned(1, p),
-        0x3e,
-        ...(message === 8 ? appReal(value) : appEnumerated(value)),
-        0x3f,
-        ...(prio ? ctxUnsigned(4, prio) : []),
-      ]);
+      return {
+        data: [
+          ...LOCAL_NPDU_REPLY,
+          0x00,
+          0x05,
+          invoke,
+          0x0f,
+          ...ctxObjectId(0, t, i),
+          ...ctxUnsigned(1, p),
+          0x3e,
+          ...(message === 8 ? appReal(value) : appEnumerated(value)),
+          0x3f,
+          ...(prio ? ctxUnsigned(4, prio) : []),
+        ],
+        expectReply: true,
+      };
     }
     default:
-      return frame(f.expectReply ? 5 : 6, hexData());
+      return { data: hexData(f), expectReply: f.expectReply === true };
+  }
+}
+
+function build(f: Record<string, unknown>): Uint8Array {
+  const dest = int(f, 'dest', 0, 255, 255);
+  const src = int(f, 'src', 0, 254, 1);
+  const message = int(f, 'message', 0, 10, 4);
+  const frame = (type: number, data?: number[]) =>
+    buildMstpFrame({ type, dest, src, data: data ? Uint8Array.from(data) : undefined });
+  switch (message) {
+    case 0:
+      return frame(0);
+    case 1:
+      return frame(1);
+    case 2:
+      return frame(2);
+    case 3:
+      return frame(3, hexData(f));
+    default: {
+      const s = buildService(f, message);
+      // frame type 6 (no reply expected) for unconfirmed, 5 for confirmed requests
+      return frame(s.expectReply ? 5 : 6, s.data);
+    }
   }
 }
 
@@ -267,6 +299,44 @@ const bad = (reason: string, extra: Partial<ParsedFrame> = {}): ParsedFrame => (
   spans: [],
   ...extra,
 });
+
+/**
+ * Decode the NPDU and APDU in `data` (which starts at byte `base` of the whole frame): fills `fields` and
+ * `spans`, returns the text to add to the summary (`": Who-Is all devices"`).
+ */
+export function describeNpduApdu(
+  data: Uint8Array,
+  base: number,
+  fields: Record<string, unknown>,
+  spans: FieldSpan[],
+): string {
+  const npdu = parseNpdu(data);
+  if (!npdu) return ': malformed NPDU';
+  if (npdu.networkMessage) {
+    const name = NETWORK_MESSAGES[npdu.messageType ?? -1] ?? `network message ${npdu.messageType}`;
+    fields.networkMessage = name;
+    return `: ${name}`;
+  }
+  fields.expectingReply = npdu.expectingReply;
+  const apdu = parseApdu(data, npdu.at);
+  if (!apdu) return ': malformed APDU';
+  Object.assign(fields, { apduType: apdu.typeName, service: apdu.serviceName, ...apdu.fields });
+  if (apdu.invokeId !== null) fields.invokeId = apdu.invokeId;
+  if (apdu.type >= 2) fields.isResponse = true;
+  spans.push({
+    start: base,
+    end: base + npdu.at,
+    name: 'NPDU',
+    value: `version ${npdu.version}${npdu.dest ? `, to network ${npdu.dest.network}` : ''}`,
+  });
+  spans.push({
+    start: base + npdu.at,
+    end: base + data.length,
+    name: 'APDU',
+    value: apdu.serviceName ? `${apdu.typeName}, ${apdu.serviceName}` : apdu.typeName,
+  });
+  return `: ${apdu.serviceName ?? apdu.typeName}${apdu.invokeId !== null ? ` (invoke ${apdu.invokeId})` : ''}${apdu.text ? ' ' + apdu.text : ''}`;
+}
 
 function parse(frame: Uint8Array): ParsedFrame {
   const p = parseMstpFrame(frame);
@@ -300,39 +370,7 @@ function parse(frame: Uint8Array): ParsedFrame {
   }
   let summary = `${typeName} ${p.src} → ${p.dest === 255 ? 'broadcast' : p.dest}`;
   if ((p.type === 5 || p.type === 6) && dl) {
-    const npdu = parseNpdu(p.data);
-    if (!npdu) summary += ': malformed NPDU';
-    else if (npdu.networkMessage) {
-      const name =
-        NETWORK_MESSAGES[npdu.messageType ?? -1] ?? `network message ${npdu.messageType}`;
-      fields.networkMessage = name;
-      summary += `: ${name}`;
-    } else {
-      fields.expectingReply = npdu.expectingReply;
-      const apdu = parseApdu(p.data, npdu.at);
-      if (apdu) {
-        Object.assign(fields, {
-          apduType: apdu.typeName,
-          service: apdu.serviceName,
-          ...apdu.fields,
-        });
-        if (apdu.invokeId !== null) fields.invokeId = apdu.invokeId;
-        summary += `: ${apdu.serviceName ?? apdu.typeName}${apdu.invokeId !== null ? ` (invoke ${apdu.invokeId})` : ''}${apdu.text ? ' ' + apdu.text : ''}`;
-        if (apdu.type >= 2) fields.isResponse = true;
-        spans.push({
-          start: 8,
-          end: 8 + npdu.at,
-          name: 'NPDU',
-          value: `version ${npdu.version}${npdu.dest ? `, to network ${npdu.dest.network}` : ''}`,
-        });
-        spans.push({
-          start: 8 + npdu.at,
-          end: 8 + dl,
-          name: 'APDU',
-          value: apdu.serviceName ? `${apdu.typeName}, ${apdu.serviceName}` : apdu.typeName,
-        });
-      } else summary += ': malformed APDU';
-    }
+    summary += describeNpduApdu(p.data, 8, fields, spans);
   }
   const kind: ParsedFrame['kind'] =
     [2, 4, 7].includes(p.type) || fields.isResponse ? 'response' : 'request';
@@ -351,7 +389,7 @@ export const bacnetMstp: ProtocolPlugin = {
   id: BACNET_ID,
   label: 'BACnet MS/TP',
   framing: 'delimiter',
-  fieldsSchema,
+  fieldsSchema: bacnetFieldsSchema,
   build,
   parse,
   checkIntegrity: hasValidMstpCrcs,

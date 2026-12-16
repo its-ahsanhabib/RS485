@@ -1,6 +1,6 @@
 # RS485 Toolkit
 
-Test RS485 devices and protocols from a web page: **Modbus RTU/ASCII**, **DNP3**, **BACnet MS/TP**,
+Test RS485 devices and protocols from a web page: **Modbus RTU/ASCII/TCP**, **DNP3**, **BACnet MS/TP and BACnet/IP**,
 **PROFIBUS DP**, **DMX512** and Pelco, plus protocols you define yourself. Build and send frames, poll
 large register ranges, passively sniff and decode a bus, plot values live, answer as a simulated slave,
 and keep everything in a JSON library. **No server, no install, no account**: it runs entirely in your
@@ -30,7 +30,7 @@ browser and talks to the serial adapter through the Web Serial API.
 - **Terminal**: send HEX (`01 03`, `0x01,0x03`, `0103`) or text, optional Modbus CRC16 / LRC and
   CR/LF, a 50,000-line log with HEX/ASCII/both, pause, clear, autoscroll, BREAK.
 - **Builder**: forms generated from a protocol description for **Modbus RTU** (FC 01–06, 0F, 10, 17,
-  raw), **Modbus ASCII**, **DNP3**, **BACnet MS/TP**, **PROFIBUS DP**, **Pelco-D / Pelco-P** and **your
+  raw), **Modbus ASCII**, **Modbus TCP**, **DNP3**, **BACnet MS/TP**, **BACnet/IP**, **PROFIBUS DP**, **Pelco-D / Pelco-P** and **your
   own protocols**; live hex preview with
   field highlighting; timeout, retries, exception names; decoded register table (u16…f64, all word orders).
 - **Poller**: bulk reads (FC 01–04) split into sequential requests (125 registers / 2000 coils) through
@@ -71,12 +71,12 @@ In other browsers the app starts in offline mode (builder, library, plot replay,
 
 A browser cannot open TCP sockets, so a one-file helper relays for the page:
 `node tools/bridge/rs485-bridge.mjs --target tcp://192.168.1.50:502`, then **Network** in the top bar.
-Modbus TCP (builder, poller, sniffer, and the simulator answering a SCADA) and serial servers in raw TCP mode work now; BACnet/IP is next. See [`docs/NETWORK.md`](docs/NETWORK.md).
+Modbus TCP (builder, poller, sniffer, and the simulator answering a SCADA), BACnet/IP (device discovery with Who-Is, ReadProperty) and serial servers in raw TCP mode work now. See [`docs/NETWORK.md`](docs/NETWORK.md).
 
 ## Try it without hardware
 
 Open any **Demo** port in the top bar: a Modbus RTU, ASCII or TCP slave, a DNP3 outstation (or a DNP3 master that polls you), a BACnet MS/TP
-node, a PROFIBUS DP slave, a DMX512 source (for the monitor), a loopback, a simulated bus conversation
+node, two BACnet/IP devices, a PROFIBUS DP slave, a DMX512 source (for the monitor), a loopback, a simulated bus conversation
 (for the Sniffer), or a master that polls you (for the Simulator).
 
 ## Protocol status
@@ -85,15 +85,16 @@ How far each protocol has been checked. "Verified" means against published test 
 implementations; "from the standard" means written from the specification and tested by round trips, so
 a capture from a real device is the next test.
 
-| Protocol           | Builder | Sniffer | Notes                                                                                                                                                                                                      |
-| ------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Modbus RTU / ASCII | yes     | yes     | Verified (CRC/LRC vectors, spec examples); poller and simulator                                                                                                                                            |
-| Modbus TCP         | yes     | yes     | Over a network link only (see below). MBAP framing from the spec's examples; tested against the app's own slave and a real TCP server through the bridge. Poller and simulator; not tried on real hardware |
-| DNP3 (serial)      | yes     | yes     | Link CRC verified against a published frame; layers above from the standard. Master (poller) and outstation simulator, tested against each other; no unsolicited responses or control outputs              |
-| BACnet MS/TP       | yes     | yes     | Header CRC verified against a published header; data CRC and APDU encodings from the standard. Experimental node, not a token-passing master                                                               |
-| PROFIBUS DP        | yes     | yes     | From the standard only; treat decoded status bits as unverified. No GSD parsing                                                                                                                            |
-| DMX512             | sender  | monitor | Needs adapter support for BREAK; both BREAK methods are adapter-dependent                                                                                                                                  |
-| Pelco-D / P        | yes     | no      | One-way protocol                                                                                                                                                                                           |
+| Protocol           | Builder | Sniffer | Notes                                                                                                                                                                                                                                                                            |
+| ------------------ | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modbus RTU / ASCII | yes     | yes     | Verified (CRC/LRC vectors, spec examples); poller and simulator                                                                                                                                                                                                                  |
+| BACnet/IP          | yes     | yes     | Over a network link only (UDP via the bridge). BVLC/NPDU/APDU from the standard, shares the MS/TP decoders; tested against the app's own demo devices and real UDP sockets, not real devices. Who-Is discovery and ReadProperty; no routing, no BBMD/foreign-device registration |
+| Modbus TCP         | yes     | yes     | Over a network link only (see below). MBAP framing from the spec's examples; tested against the app's own slave and a real TCP server through the bridge. Poller and simulator; not tried on real hardware                                                                       |
+| DNP3 (serial)      | yes     | yes     | Link CRC verified against a published frame; layers above from the standard. Master (poller) and outstation simulator, tested against each other; no unsolicited responses or control outputs                                                                                    |
+| BACnet MS/TP       | yes     | yes     | Header CRC verified against a published header; data CRC and APDU encodings from the standard. Experimental node, not a token-passing master                                                                                                                                     |
+| PROFIBUS DP        | yes     | yes     | From the standard only; treat decoded status bits as unverified. No GSD parsing                                                                                                                                                                                                  |
+| DMX512             | sender  | monitor | Needs adapter support for BREAK; both BREAK methods are adapter-dependent                                                                                                                                                                                                        |
+| Pelco-D / P        | yes     | no      | One-way protocol                                                                                                                                                                                                                                                                 |
 
 ## Development
 

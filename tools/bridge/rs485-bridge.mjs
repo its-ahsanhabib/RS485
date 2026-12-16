@@ -15,7 +15,9 @@
  */
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
+import dgram from 'node:dgram';
 import net from 'node:net';
+import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -44,6 +46,27 @@ export function parseTarget(text, allowPortZero = false) {
     throw new Error(`The target needs a host and a port, for example tcp://192.168.1.50:502`);
   }
   return { host: u.hostname.replace(/^\[|\]$/g, ''), port };
+}
+
+/** `udp://host:port` (an IPv4 address) → `{ host, port }`. */
+export function parseUdpAddress(text) {
+  let u;
+  try {
+    u = new URL(text);
+  } catch {
+    throw new Error(`Not a valid address: "${text}". Use udp://192.168.1.255:47808`);
+  }
+  const port = Number(u.port);
+  if (
+    u.protocol !== 'udp:' ||
+    !/^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname) ||
+    !(port >= 1 && port <= 65535)
+  ) {
+    throw new Error(
+      `Use an IPv4 address and port, for example udp://192.168.1.255:47808 (got "${text}")`,
+    );
+  }
+  return { host: u.hostname, port };
 }
 
 /** One WebSocket frame (server → client, never masked). */
@@ -148,12 +171,15 @@ function hostAllowed(host) {
  *           maxClients?: number, log?: (line: string) => void }} opts
  */
 export async function startBridge(opts) {
-  if (!!opts.target === !!opts.serve) throw new Error('Give exactly one of --target and --serve');
+  if ([opts.target, opts.serve, opts.udpSend].filter(Boolean).length !== 1) {
+    throw new Error('Give exactly one of --target, --serve and --udp-send');
+  }
   const target = opts.target ? parseTarget(opts.target) : null;
   const serve = opts.serve ? parseTarget(opts.serve, true) : null; // port 0 = pick a free one
+  const udpSend = opts.udpSend ? parseUdpAddress(opts.udpSend) : null;
   const host = opts.host ?? '127.0.0.1';
   const allowed = [...DEFAULT_ORIGINS, ...(opts.allowOrigins ?? [])];
-  const maxClients = serve ? 1 : (opts.maxClients ?? 4);
+  const maxClients = serve || udpSend ? 1 : (opts.maxClients ?? 4);
   const log = opts.log ?? (() => {});
   const clients = new Set();
   /** Serve mode: the page that is connected right now, and the one TCP peer talking to it. */
@@ -238,8 +264,13 @@ export async function startBridge(opts) {
         finish(1011, `Cannot reach ${target.host}:${target.port}: ${e.message}`),
       );
       tcp.on('close', () => finish(1000, 'Target closed the connection'));
-    } else {
+    } else if (serve) {
       log(`page connected, waiting for TCP clients on ${serve.host}:${serve.port}`);
+      activePage = page;
+    } else {
+      log(
+        `page connected, UDP via port ${udpPort}, default destination ${udpSend.host}:${udpSend.port}`,
+      );
       activePage = page;
     }
 
@@ -253,7 +284,8 @@ export async function startBridge(opts) {
       }
       for (const m of msgs) {
         if (m.opcode === 0x2) {
-          if (serve) activePeer?.write(m.data);
+          if (udpSend) sendDatagram(m.data);
+          else if (serve) activePeer?.write(m.data);
           else if (up) tcp.write(m.data);
           else pending.push(m.data);
         } else if (m.opcode === 0x8) finish(1000);
@@ -290,6 +322,49 @@ export async function startBridge(opts) {
     });
   }
 
+  /**
+   * UDP mode (BACnet/IP). Every WebSocket message is one datagram, and carries a 6-byte peer address
+   * (IPv4 + port, big endian) in front: where to send it (all zeros = the default destination), or
+   * where it came from. The page can only send to the default destination, to hosts named with
+   * --allow, and to peers that have already sent us something.
+   */
+  let udp = null;
+  let udpPort = 0;
+  const peers = new Set();
+  const allowedHosts = new Set([...(opts.allowHosts ?? []), ...(udpSend ? [udpSend.host] : [])]);
+  const localAddrs = new Set(
+    Object.values(os.networkInterfaces())
+      .flat()
+      .filter(Boolean)
+      .map((i) => i.address),
+  );
+  function sendDatagram(msg) {
+    if (!udp || msg.length < 7 || msg.length > 1500) return log('dropped a datagram (bad size)');
+    const anywhere = msg.subarray(0, 6).every((b) => b === 0);
+    const host = anywhere ? udpSend.host : `${msg[0]}.${msg[1]}.${msg[2]}.${msg[3]}`;
+    const port = anywhere ? udpSend.port : (msg[4] << 8) | msg[5];
+    if (!anywhere && !allowedHosts.has(host) && !peers.has(`${host}:${port}`)) {
+      return log(`refused: ${host}:${port} is not allowed (not heard from; use --allow ${host})`);
+    }
+    udp.send(msg.subarray(6), port, host, (e) => e && log(`UDP send failed: ${e.message}`));
+  }
+  if (udpSend) {
+    udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    udp.on('message', (data, rinfo) => {
+      // our own broadcast comes back to us: not interesting
+      if (localAddrs.has(rinfo.address) && rinfo.port === udpPort) return;
+      if (!activePage) return;
+      peers.add(`${rinfo.address}:${rinfo.port}`);
+      if (peers.size > 1024) peers.delete(peers.values().next().value);
+      const head = Buffer.alloc(6);
+      const o = rinfo.address.split('.').map(Number);
+      head.set(o, 0);
+      head.writeUInt16BE(rinfo.port, 4);
+      activePage.send(Buffer.concat([head, data]));
+    });
+    udp.on('error', (e) => log(`UDP error: ${e.message}`));
+  }
+
   const listen = (srv, port, h) =>
     new Promise((resolve, reject) => {
       srv.once('error', reject);
@@ -303,11 +378,30 @@ export async function startBridge(opts) {
     server.close();
     throw e;
   }
+  if (udp) {
+    try {
+      await new Promise((resolve, reject) => {
+        udp.once('error', reject);
+        udp.bind(opts.udpBind ?? 47808, opts.udpHost ?? '0.0.0.0', () => {
+          udp.removeListener('error', reject);
+          resolve();
+        });
+      });
+      udp.setBroadcast(true);
+      udpPort = udp.address().port;
+    } catch (e) {
+      server.close();
+      udp.close();
+      throw new Error(`Cannot listen on UDP port ${opts.udpBind ?? 47808}: ${e.message}`);
+    }
+  }
   return {
     port,
     servePort,
+    udpPort: udp ? udpPort : undefined,
     close: () =>
       new Promise((done) => {
+        udp?.close();
         for (const s of clients) s.destroy();
         activePeer?.destroy();
         tcpServer?.close();
@@ -320,12 +414,18 @@ function usage() {
   return `RS485 Toolkit network bridge
 
 Usage: node tools/bridge/rs485-bridge.mjs --target tcp://HOST:PORT [options]
+       node tools/bridge/rs485-bridge.mjs --udp-send udp://BROADCAST:47808 [options]
        node tools/bridge/rs485-bridge.mjs --serve  tcp://HOST:PORT [options]
 
   --target URL        connect to a device, for example tcp://192.168.1.50:502
   --serve URL         instead, LISTEN for TCP clients (a SCADA, a Modbus master) and pass them
                       to the page, e.g. tcp://127.0.0.1:1502 (use 0.0.0.0 to allow other PCs)
-                      One of --target / --serve is required
+                      One of --target / --serve / --udp-send is required
+  --udp-send URL      UDP mode (BACnet/IP): the default destination, usually the subnet
+                      broadcast, e.g. udp://192.168.1.255:47808
+  --udp-bind N        local UDP port (default 47808; 0 = any, enough for unicast to devices)
+  --allow HOST        UDP mode: also let the page send to this IPv4 address (repeatable);
+                      devices that have answered are allowed automatically
   --port N            WebSocket port on this PC (default 8765)
   --allow-origin URL  also accept pages from this origin (repeatable). Always allowed:
                       ${DEFAULT_ORIGINS.join(', ')}, and localhost
@@ -344,12 +444,17 @@ async function main(argv) {
     };
     if (a === '--target') opts.target = val();
     else if (a === '--serve') opts.serve = val();
+    else if (a === '--udp-send') opts.udpSend = val();
+    else if (a === '--udp-bind') opts.udpBind = Number(val());
+    else if (a === '--allow') (opts.allowHosts ??= []).push(val());
     else if (a === '--port') opts.port = Number(val());
     else if (a === '--allow-origin') opts.allowOrigins.push(val());
     else if (a === '--help' || a === '-h') return console.log(usage());
     else throw new Error(`Unknown option ${a}`);
   }
-  if (!opts.target === !opts.serve) throw new Error('Give exactly one of --target and --serve');
+  if ([opts.target, opts.serve, opts.udpSend].filter(Boolean).length !== 1) {
+    throw new Error('Give exactly one of --target, --serve and --udp-send');
+  }
   if (opts.port !== undefined && !(opts.port >= 0 && opts.port <= 65535)) {
     throw new Error('--port must be 0 to 65535');
   }
@@ -358,7 +463,9 @@ async function main(argv) {
   console.log(
     opts.target
       ? `Relaying to ${opts.target}. Press Ctrl+C to stop.`
-      : `Listening for TCP clients on ${opts.serve}. Press Ctrl+C to stop.`,
+      : opts.serve
+        ? `Listening for TCP clients on ${opts.serve}. Press Ctrl+C to stop.`
+        : `BACnet/IP: UDP port ${b.udpPort}, default destination ${opts.udpSend}. Press Ctrl+C to stop.`,
   );
 }
 

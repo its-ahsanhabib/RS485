@@ -77,10 +77,19 @@ export class BacnetNode {
 
   private unconfirmed(data: Uint8Array, forMe: boolean) {
     if (!forMe) return;
+    const iAm = this.whoIsAnswer(data);
+    if (iAm && this.queue.length < 8)
+      this.queue.push(
+        buildMstpFrame({ type: 6, dest: 255, src: this.mac, data: Uint8Array.from(iAm) }),
+      );
+  }
+
+  /** NPDU + APDU of the I-Am this device sends for a Who-Is in `data` (NPDU + APDU), or null. */
+  whoIsAnswer(data: Uint8Array): number[] | null {
     const npdu = parseNpdu(data);
-    if (!npdu || npdu.networkMessage) return;
+    if (!npdu || npdu.networkMessage) return null;
     const apdu = parseApdu(data, npdu.at);
-    if (!apdu || apdu.type !== 1 || apdu.service !== 8) return; // Who-Is
+    if (!apdu || apdu.type !== 1 || apdu.service !== 8) return null; // Who-Is
     const lo = apdu.fields.lowLimit as number | undefined;
     const hi = apdu.fields.highLimit as number | undefined;
     if (
@@ -88,8 +97,8 @@ export class BacnetNode {
       hi !== undefined &&
       (this.deviceInstance < lo || this.deviceInstance > hi)
     )
-      return;
-    const iAm = [
+      return null;
+    return [
       ...GLOBAL_NPDU,
       0x10,
       0x00,
@@ -98,24 +107,22 @@ export class BacnetNode {
       ...appEnumerated(3),
       ...appUnsigned(this.vendorId),
     ];
-    if (this.queue.length < 8)
-      this.queue.push(
-        buildMstpFrame({ type: 6, dest: 255, src: this.mac, data: Uint8Array.from(iAm) }),
-      );
   }
 
   private confirmed(data: Uint8Array, requester: number): Uint8Array | null {
+    const a = this.confirmedAnswer(data);
+    return a
+      ? buildMstpFrame({ type: 6, dest: requester, src: this.mac, data: Uint8Array.from(a) })
+      : null;
+  }
+
+  /** NPDU + APDU of the answer to a confirmed request in `data` (NPDU + APDU), or null. */
+  confirmedAnswer(data: Uint8Array): number[] | null {
     const npdu = parseNpdu(data);
     if (!npdu || npdu.networkMessage) return null;
     const a = parseApdu(data, npdu.at);
     if (!a || a.type !== 0 || a.invokeId === null) return null;
-    const reply = (apdu: number[]) =>
-      buildMstpFrame({
-        type: 6,
-        dest: requester,
-        src: this.mac,
-        data: Uint8Array.from([0x01, 0x00, ...apdu]),
-      });
+    const reply = (apdu: number[]) => [0x01, 0x00, ...apdu];
     const invoke = a.invokeId;
     if (a.service !== 12) {
       // Reject: unrecognized service (reason 9)

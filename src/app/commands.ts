@@ -27,6 +27,7 @@ const DEMOS: Array<[MockMode, string, string]> = [
   ['dnp3', 'DNP3 outstation', 'dnp3'],
   ['dnp3-master', 'A DNP3 master polling you (for the Outstation)', 'dnp3 outstation simulator'],
   ['bacnet', 'BACnet MS/TP node', 'bacnet mstp'],
+  ['bacnet-ip', 'BACnet/IP devices (network)', 'bacnet ip udp network'],
   ['profibus', 'PROFIBUS DP slave', 'profibus dp'],
   ['dmx', 'DMX512 source (monitor)', 'dmx lighting'],
   ['bus', 'Bus traffic (for the Sniffer)', 'sniffer traffic'],

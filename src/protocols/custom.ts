@@ -69,6 +69,7 @@ export const BUILTIN_IDS: readonly string[] = [
   'pelco-p',
   'dnp3',
   'bacnet-mstp',
+  'bacnet-ip',
   'profibus-dp',
 ];
 export const MAX_FRAME = 1024;

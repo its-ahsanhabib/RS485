@@ -33,6 +33,33 @@ browser page ── WebSocket ── bridge (your PC) ── TCP ── device o
 - The Poller and Simulator follow the link: if you chose Modbus TCP when connecting, they speak it.
   (There is also a **Demo: Modbus TCP slave** in the top bar.)
 
+### BACnet/IP: UDP mode
+
+BACnet/IP is UDP, so start the bridge in UDP mode. Give it the address Who-Is broadcasts go to (your
+subnet's broadcast address, or one device for a point-to-point test):
+
+```
+node tools/bridge/rs485-bridge.mjs --udp-send udp://192.168.1.255:47808
+```
+
+In the app press **Network**, choose **BACnet/IP** under "The device speaks", and connect. Then in
+**Builder → BACnet/IP** press **Find devices (Who-Is)**: devices that answer are listed with their
+address, device instance and vendor id. **Read name** fills a ReadProperty (the device's object name) for
+that device; press **Send**.
+
+- Every datagram between page and bridge carries a 6-byte **peer address** (IPv4 + port) in front, so the
+  page knows who answered and can talk to one device. All zeros means the bridge default (`--udp-send`).
+  The Builder's "Peer address" field takes `192.168.1.50` or `192.168.1.50:47808`.
+- The bridge binds UDP port 47808 so that broadcasts reach it. If another BACnet program already uses that
+  port on the PC, use `--udp-bind 0`: Who-Is replies sent as broadcasts will then not be heard, but
+  devices that answer you directly still will.
+- **What the page may send to:** the `--udp-send` address, devices that have already sent something, and
+  hosts you name with `--allow HOST`. To read a device you have not discovered, add `--allow 192.168.1.50`.
+- Not included: routing between networks (the page does not set up NPDU routing), BBMD and
+  foreign-device registration (BVLC messages can be sent with the custom message, not automated), and
+  segmented messages.
+- There is also a **Demo: BACnet/IP devices** in the top bar: two pretend devices (1001 and 1002).
+
 ### Serve mode: let a TCP client talk to the page
 
 The Simulator is a slave, so something must **connect to it**. In serve mode the bridge listens for TCP

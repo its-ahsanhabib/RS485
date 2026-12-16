@@ -59,6 +59,7 @@
           <option value="dnp3">Demo: DNP3 outstation</option>
           <option value="dnp3-master">Demo: a DNP3 master polling you (Outstation)</option>
           <option value="bacnet">Demo: BACnet MS/TP node</option>
+          <option value="bacnet-ip">Demo: BACnet/IP devices (network)</option>
           <option value="profibus">Demo: PROFIBUS DP slave</option>
           <option value="dmx">Demo: DMX512 source (Monitor)</option>
           <option value="master">Demo: a master polling you (Simulator)</option>

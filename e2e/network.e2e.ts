@@ -1,3 +1,4 @@
+import dgram from 'node:dgram';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -6,6 +7,8 @@ import { startBridge } from '../tools/bridge/rs485-bridge.mjs';
 import { MbapFramer } from '../src/framing/mbapFramer';
 import { appendChecksum } from '../src/crc';
 import { build, wrapMbap } from '../src/protocols/modbusTcp';
+import { BacnetIpNode } from '../src/transport/bacnetIpNode';
+import { BacnetNode } from '../src/transport/bacnetNode';
 import { ModbusSlaveSim } from '../src/transport/modbusSlaveSim';
 import { formatHex } from '../src/util/hex';
 import {
@@ -218,5 +221,64 @@ describe('Modbus TCP', () => {
     expectNoErrors(app);
     await app.close();
     await b.close();
+  });
+});
+
+describe('BACnet/IP', () => {
+  it('demo devices: Find devices lists both, Read name fills the form and the answer decodes', async () => {
+    const app = await openApp(browser);
+    await openDemo(app.page, 'bacnet-ip');
+    await nav(app.page, 'Builder');
+    await clickTab(app.page, 'BACnet/IP');
+    await click(app.page, 'Find devices (Who-Is)');
+    await waitText(app.page, '192.168.1.51:47808');
+    const t = await bodyText(app.page);
+    expect(t).toContain('192.168.1.50:47808');
+    expect(t).toMatch(/1001/);
+    expect(t).toMatch(/1002/);
+    // the second row's "Read name"
+    const buttons = await app.page.$$('table[aria-label="Devices found"] button');
+    expect(buttons).toHaveLength(2);
+    await buttons[1]!.click();
+    await click(app.page, 'Send');
+    await waitText(app.page, 'RS485 Toolkit demo 2');
+    expectNoErrors(app);
+    await app.close();
+  });
+
+  it('through the bridge in UDP mode: real datagrams to a fake device', async () => {
+    const sock = dgram.createSocket('udp4');
+    const node = new BacnetIpNode([
+      {
+        ip: [127, 0, 0, 1],
+        node: new BacnetNode({ deviceInstance: 7777, name: 'Boiler controller' }),
+      },
+    ]);
+    sock.on('message', (msg, rinfo) => {
+      for (const a of node.handle(Uint8Array.from([0, 0, 0, 0, 0, 0, ...msg]))) {
+        sock.send(a.subarray(6), rinfo.port, rinfo.address);
+      }
+    });
+    await new Promise<void>((r) => sock.bind(0, '127.0.0.1', r));
+    const devicePort = (sock.address() as AddressInfo).port;
+    const b = await startBridge({ udpSend: `udp://127.0.0.1:${devicePort}`, udpBind: 0, port: 0 });
+    const app = await openApp(browser);
+    await click(app.page, 'Network');
+    await fill(app.page, 'Bridge address', `ws://127.0.0.1:${b.port}`);
+    await app.page.select('select[aria-label="The device speaks"]', 'bacnet-ip');
+    await app.page.click('form button[type=submit]');
+    await waitText(app.page, `Connected · 127.0.0.1:${b.port}`);
+    await nav(app.page, 'Builder');
+    await clickTab(app.page, 'BACnet/IP');
+    await click(app.page, 'Find devices (Who-Is)');
+    await waitText(app.page, `127.0.0.1:${devicePort}`);
+    expect(await bodyText(app.page)).toContain('7777');
+    await app.page.click('table[aria-label="Devices found"] button');
+    await click(app.page, 'Send');
+    await waitText(app.page, 'Boiler controller');
+    expectNoErrors(app);
+    await app.close();
+    await b.close();
+    sock.close();
   });
 });

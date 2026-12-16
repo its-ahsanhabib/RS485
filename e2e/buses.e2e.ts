@@ -160,6 +160,7 @@ describe('Sniffer', () => {
       'Raw frames (by silence)',
       'DNP3 (serial)',
       'BACnet MS/TP',
+      'BACnet/IP',
       'PROFIBUS DP',
     ]);
     await clickTab(app.page, 'DNP3 (serial)');

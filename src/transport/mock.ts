@@ -5,6 +5,7 @@ import { dnp3 } from '../protocols/dnp3';
 import { parseFragment, parseSegment } from '../protocols/dnp3/application';
 import { parseLinkFrame } from '../protocols/dnp3/link';
 import { BacnetNode } from './bacnetNode';
+import { BacnetIpNode } from './bacnetIpNode';
 import { Dnp3Outstation } from './dnp3Outstation';
 import { BusTraffic, DemoMaster, type BusTrafficOptions } from './busTraffic';
 import {
@@ -30,6 +31,7 @@ export type MockMode =
   | 'dnp3'
   | 'dnp3-master'
   | 'bacnet'
+  | 'bacnet-ip'
   | 'profibus'
   | 'dmx';
 
@@ -53,6 +55,7 @@ export interface MockOptions {
  * - `modbus-tcp`: the same slave, speaking Modbus TCP (a 7-byte MBAP header, no CRC).
  * - `dnp3`: a DNP3 outstation (address 10) answers polls.
  * - `bacnet`: an experimental MS/TP node (MAC 5, device 1001) answers polls and ReadProperty.
+ * - `bacnet-ip`: two BACnet/IP devices (1001 and 1002) answer Who-Is and ReadProperty; datagrams carry the bridge's 6-byte peer address.
  * - `profibus`: a PROFIBUS DP slave (address 3) that walks diagnosis, parameters, configuration and data exchange.
  * - `dmx`: a DMX512 source: 25 packets a second of 24 slots, each announced by a BreakError (for the receive monitor).
  * - `dnp3-master`: a DNP3 master (address 1) polls outstation 10: events every second, integrity every 8 s, and it
@@ -94,6 +97,7 @@ export class MockTransport implements Transport {
   private tcpFramer: MbapFramer | null = null;
   private readonly outstation = new Dnp3Outstation({ demo: true });
   private readonly bacnet = new BacnetNode();
+  private readonly bacnetIp = new BacnetIpNode();
   private readonly profibus = new ProfibusSlave();
   private dmxTimer: ReturnType<typeof setInterval> | null = null;
   private dnp3Timers: Array<ReturnType<typeof setInterval>> = [];
@@ -118,17 +122,19 @@ export class MockTransport implements Transport {
             ? 'Demo (Modbus TCP slave)'
             : this.mode === 'dnp3'
               ? 'Demo (DNP3 outstation)'
-              : this.mode === 'bacnet'
-                ? 'Demo (BACnet MS/TP node)'
-                : this.mode === 'profibus'
-                  ? 'Demo (PROFIBUS DP slave)'
-                  : this.mode === 'dnp3-master'
-                    ? 'Demo (DNP3 master polling you)'
-                    : this.mode === 'dmx'
-                      ? 'Demo (DMX512 source)'
-                      : this.mode === 'master'
-                        ? 'Demo (master polling you)'
-                        : 'Demo (bus traffic)';
+              : this.mode === 'bacnet-ip'
+                ? 'Demo (BACnet/IP devices)'
+                : this.mode === 'bacnet'
+                  ? 'Demo (BACnet MS/TP node)'
+                  : this.mode === 'profibus'
+                    ? 'Demo (PROFIBUS DP slave)'
+                    : this.mode === 'dnp3-master'
+                      ? 'Demo (DNP3 master polling you)'
+                      : this.mode === 'dmx'
+                        ? 'Demo (DMX512 source)'
+                        : this.mode === 'master'
+                          ? 'Demo (master polling you)'
+                          : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -238,6 +244,10 @@ export class MockTransport implements Transport {
     if (this.mode === 'profibus') {
       const answer = this.profibus.handle(copy);
       if (answer) this.inject(answer);
+      return;
+    }
+    if (this.mode === 'bacnet-ip') {
+      for (const answer of this.bacnetIp.handle(copy)) this.inject(answer);
       return;
     }
     if (this.mode === 'bacnet') {

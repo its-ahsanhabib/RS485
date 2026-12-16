@@ -16,16 +16,18 @@
   }
 
   const MODE_KEY = 'rs485kit.bridge.mode.v1';
-  function loadTcp(): boolean {
+  type Speaks = 'modbus-tcp' | 'bacnet-ip' | 'raw';
+  function loadSpeaks(): Speaks {
     try {
-      return typeof localStorage === 'undefined' || localStorage.getItem(MODE_KEY) !== 'raw';
+      const v = typeof localStorage === 'undefined' ? null : localStorage.getItem(MODE_KEY);
+      return v === 'raw' || v === 'bacnet-ip' ? v : 'modbus-tcp';
     } catch {
-      return true;
+      return 'modbus-tcp';
     }
   }
 
   let open = $state(false);
-  let modbusTcp = $state(loadTcp());
+  let speaks = $state<Speaks>(loadSpeaks());
   let url = $state(loadUrl());
   const problem = $derived(bridgeUrlProblem(url));
   const busy = $derived(app.port.status === 'connecting');
@@ -34,11 +36,17 @@
     if (problem) return;
     try {
       localStorage.setItem(KEY, url.trim());
-      localStorage.setItem(MODE_KEY, modbusTcp ? 'tcp' : 'raw');
+      localStorage.setItem(MODE_KEY, speaks);
     } catch {
       /* storage may be blocked; the link still works */
     }
-    if (await connectNetwork(url, { modbusTcp })) open = false;
+    if (
+      await connectNetwork(url, {
+        modbusTcp: speaks === 'modbus-tcp',
+        bacnetIp: speaks === 'bacnet-ip',
+      })
+    )
+      open = false;
   }
 </script>
 
@@ -72,9 +80,10 @@
       </label>
       <label>
         <span>The device speaks</span>
-        <select bind:value={modbusTcp} aria-label="The device speaks">
-          <option value={true}>Modbus TCP (MBAP header, no CRC)</option>
-          <option value={false}>Raw serial frames (RTU with CRC, DNP3, …)</option>
+        <select bind:value={speaks} aria-label="The device speaks">
+          <option value="modbus-tcp">Modbus TCP (MBAP header, no CRC)</option>
+          <option value="bacnet-ip">BACnet/IP (UDP, bridge in --udp mode)</option>
+          <option value="raw">Raw serial frames (RTU with CRC, DNP3, …)</option>
         </select>
       </label>
       {#if problem}<p class="bad" role="alert">{problem}</p>{/if}

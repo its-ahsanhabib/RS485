@@ -28,6 +28,7 @@
   import Tabs from '../../ui/Tabs.svelte';
   import HexView from '../../ui/HexView.svelte';
   import RegisterTable from './RegisterTable.svelte';
+  import BacnetDiscovery from './BacnetDiscovery.svelte';
   import BitTable from './BitTable.svelte';
 
   /** Re-read the registry when custom protocols change (added, edited or deleted). */
@@ -202,6 +203,8 @@
   <div class="card">
     <SchemaForm {schema} bind:raw={builder.raw} visible={coerced.visible} {errors} />
   </div>
+
+  {#if plugin.id === 'bacnet-ip'}<BacnetDiscovery />{/if}
 
   <Collapsible id="builder.request" title="Request frame">
     {#snippet summary()}{requestParsed?.summary ?? ''}{/snippet}

@@ -7,9 +7,14 @@ export function createFrameParser(maxMessage?: number): {
 export function startBridge(opts: {
   target?: string;
   serve?: string;
+  udpSend?: string;
+  udpBind?: number;
+  udpHost?: string;
+  allowHosts?: string[];
   port?: number;
   host?: string;
   allowOrigins?: string[];
   maxClients?: number;
   log?: (line: string) => void;
-}): Promise<{ port: number; servePort?: number; close(): Promise<void> }>;
+}): Promise<{ port: number; servePort?: number; udpPort?: number; close(): Promise<void> }>;
+export function parseUdpAddress(text: string): { host: string; port: number };

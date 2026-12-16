@@ -20,6 +20,8 @@ export const app = $state({
     label: null as string | null,
     /** The link carries Modbus TCP messages (MBAP header, no CRC), so Poller and Simulator speak that. */
     modbusTcp: false,
+    /** The link carries BACnet/IP datagrams (6-byte peer address + BVLC), via the bridge's UDP mode. */
+    bacnetIp: false,
     error: null as string | null,
     /** Label of a previously used port that is still granted, offered as "Reconnect". */
     remembered: null as string | null,
