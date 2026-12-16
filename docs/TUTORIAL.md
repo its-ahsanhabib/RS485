@@ -617,33 +617,43 @@ there) and send: you get a **timeout**, exactly as with a real address nobody an
 
 ### 11c. The real thing: start the bridge
 
-You need **Node.js 18 or newer** on a PC on the same network as the device. In the folder of this project,
-choose the line that fits:
-
-| You want to…                                                    | Run                                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Talk to a **Modbus TCP device** (port 502)                      | `node tools/bridge/rs485-bridge.mjs --target tcp://192.168.1.50:502`      |
-| Let a **Modbus TCP client** (a SCADA) talk to the **Simulator** | `node tools/bridge/rs485-bridge.mjs --serve tcp://127.0.0.1:1502`         |
-| Talk to **BACnet/IP** devices                                   | `node tools/bridge/rs485-bridge.mjs --udp-send udp://192.168.1.255:47808` |
-
-(Use your own device address, or your network's broadcast address.) The bridge prints
-`ws://127.0.0.1:8765`: that is the address for the app.
+You need **Node.js 18 or newer** ([nodejs.org](https://nodejs.org)) on a PC on the same network as the device.
+**The app writes the command for you:**
 
 ▶️ **Do this**
 
-1. In the app press **Network** (next to **Connect**).
-2. Enter the bridge address, and choose what the device speaks: **Modbus TCP**, **BACnet/IP** or **Raw
-   serial frames**.
-3. Press **Connect**.
+1. Press **Network** (next to **Connect**) and open **Start the bridge on this PC**.
+2. Choose what the device speaks: **Modbus TCP**, **BACnet/IP** or **Raw serial frames**.
+3. Type the **device address** (for BACnet/IP: your network's **broadcast address**, such as
+   `192.168.1.255`). The app already picked **your operating system**; change it if it guessed wrong.
+4. Press **Copy command** and paste it into **PowerShell** (Windows) or a **terminal** (macOS, Linux). It
+   downloads the bridge from this very site and starts it. Leave that window open.
+5. Back in the app press **Connect** (the bridge address `ws://127.0.0.1:8765` is already filled in).
 
-![The Network panel](tutorial/t20-network-panel.png)
+![The Network panel with the command to paste](tutorial/t20-network-panel.png)
 
-✅ **You should see** _Connected · 127.0.0.1:8765_. The serial settings disappear, because a network link has
-no baud rate. Everything from this chapter now works against the real device.
+✅ **You should see** the bridge print `Bridge ready` in its window, and the app say
+_Connected · 127.0.0.1:8765_. The serial settings disappear, because a network link has no baud rate.
+Everything from this chapter now works against the real device.
+
+If you ever press **Connect** before the bridge runs, you get _"Cannot reach 127.0.0.1:8765. Is the bridge
+running?"_ and the panel opens the same help for you.
+
+The command has the same form for every system, and you can type it yourself if you cloned this project (use
+the `tools/bridge/rs485-bridge.mjs` file):
+
+| You want to…                                                    | Option                                 |
+| --------------------------------------------------------------- | -------------------------------------- |
+| Talk to a **Modbus TCP device** (port 502)                      | `--target tcp://192.168.1.50:502`      |
+| Let a **Modbus TCP client** (a SCADA) talk to the **Simulator** | `--serve tcp://127.0.0.1:1502`         |
+| Talk to **BACnet/IP** devices                                   | `--udp-send udp://192.168.1.255:47808` |
+
+For example: `node tools/bridge/rs485-bridge.mjs --target tcp://192.168.1.50:502`.
 
 ⚠️ **If it doesn't work**
 
-- _"Cannot reach … Is the bridge running?"_ The bridge is not running, or the address is wrong.
+- _"Is the bridge running?"_ The command above is not running (the window was closed), or the bridge address
+  in the app does not match its `--port`.
 - _"Cannot reach host:port"_ (shown when the link drops): the bridge cannot reach the device. Check its
   address and that the device allows the connection.
 - **BACnet/IP finds nothing:** the `--udp-send` address must be your network's **broadcast** address

@@ -2,6 +2,18 @@
   import { app } from '../app/state.svelte';
   import { connectNetwork } from '../app/connection';
   import { DEFAULT_BRIDGE_URL, bridgeUrlProblem } from '../transport/webSocket';
+  import {
+    BRIDGE_FILE,
+    OS_LABELS,
+    SHELL_NAMES,
+    bridgeArgs,
+    bridgeCommand,
+    bridgeScriptUrl,
+    detectOs,
+    type Os,
+    type Speaks,
+  } from '../transport/bridgeHelp';
+  import { toast } from './toasts.svelte';
   import Icon from './Icon.svelte';
 
   const KEY = 'rs485kit.bridge.v1';
@@ -16,7 +28,6 @@
   }
 
   const MODE_KEY = 'rs485kit.bridge.mode.v1';
-  type Speaks = 'modbus-tcp' | 'bacnet-ip' | 'raw';
   function loadSpeaks(): Speaks {
     try {
       const v = typeof localStorage === 'undefined' ? null : localStorage.getItem(MODE_KEY);
@@ -26,17 +37,65 @@
     }
   }
 
+  const TARGET_KEY = 'rs485kit.bridge.target.v1';
+  const DEFAULT_TARGETS: Record<Speaks, string> = {
+    'modbus-tcp': '192.168.1.50:502',
+    'bacnet-ip': '192.168.1.255',
+    raw: '192.168.1.60:4001',
+  };
+  function loadTargets(): Record<Speaks, string> {
+    try {
+      const v = JSON.parse(localStorage.getItem(TARGET_KEY) ?? '{}') as Record<string, unknown>;
+      const pick = (k: Speaks) =>
+        typeof v[k] === 'string' ? (v[k] as string) : DEFAULT_TARGETS[k];
+      return { 'modbus-tcp': pick('modbus-tcp'), 'bacnet-ip': pick('bacnet-ip'), raw: pick('raw') };
+    } catch {
+      return { ...DEFAULT_TARGETS };
+    }
+  }
+
   let open = $state(false);
+  let targets = $state(loadTargets());
+  let simulate = $state(false);
+  let os = $state<Os>(detectOs());
+  let helpOpen = $state(false);
   let speaks = $state<Speaks>(loadSpeaks());
   let url = $state(loadUrl());
   const problem = $derived(bridgeUrlProblem(url));
   const busy = $derived(app.port.status === 'connecting');
+
+  const plan = $derived(
+    bridgeArgs({
+      speaks,
+      address: targets[speaks],
+      simulate: speaks === 'modbus-tcp' && simulate,
+      bridgeUrl: url,
+    }),
+  );
+  const scriptUrl = bridgeScriptUrl();
+  const command = $derived(plan.args ? bridgeCommand(os, plan.args, scriptUrl) : null);
+
+  // A failed connection is most often "the bridge is not running": show how to start it.
+  $effect(() => {
+    if (app.port.status === 'error') helpOpen = true;
+  });
+
+  async function copy() {
+    if (!command) return;
+    try {
+      await navigator.clipboard.writeText(command);
+      toast('success', 'Command copied. Paste it into ' + SHELL_NAMES[os] + '.');
+    } catch {
+      toast('error', 'Could not copy: select the command and copy it by hand.');
+    }
+  }
 
   async function go() {
     if (problem) return;
     try {
       localStorage.setItem(KEY, url.trim());
       localStorage.setItem(MODE_KEY, speaks);
+      localStorage.setItem(TARGET_KEY, JSON.stringify($state.snapshot(targets)));
     } catch {
       /* storage may be blocked; the link still works */
     }
@@ -87,10 +146,59 @@
         </select>
       </label>
       {#if problem}<p class="bad" role="alert">{problem}</p>{/if}
-      <p class="hint">
-        Browsers cannot open TCP sockets, so a small program on this PC relays for the page:
-        <code>node tools/bridge/rs485-bridge.mjs --target tcp://HOST:PORT</code>
-      </p>
+      <details class="help" bind:open={helpOpen}>
+        <summary>Start the bridge on this PC</summary>
+        <p class="hint">
+          Browsers cannot open network sockets, so a small program on your PC relays for the page.
+          It needs <a href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a> 18 or newer.
+        </p>
+        {#if !(speaks === 'modbus-tcp' && simulate)}
+          <label>
+            <span
+              >{speaks === 'bacnet-ip'
+                ? 'Broadcast address of your network'
+                : 'Device address (host:port)'}</span
+            >
+            <input
+              bind:value={targets[speaks]}
+              aria-label={speaks === 'bacnet-ip' ? 'Broadcast address' : 'Device address'}
+              spellcheck="false"
+              autocomplete="off"
+              class="mono"
+            />
+          </label>
+        {/if}
+        {#if speaks === 'modbus-tcp'}
+          <label class="check">
+            <input type="checkbox" bind:checked={simulate} />
+            <span>I want to be the device (the Simulator answers a Modbus TCP client)</span>
+          </label>
+        {/if}
+        <div class="oses" role="group" aria-label="Operating system">
+          {#each Object.entries(OS_LABELS) as [id, label] (id)}
+            <button
+              type="button"
+              aria-pressed={os === id}
+              class:on={os === id}
+              onclick={() => (os = id as Os)}>{label}</button
+            >
+          {/each}
+        </div>
+        {#if command}
+          <p class="hint">Paste this into {SHELL_NAMES[os]}, and leave it running:</p>
+          <pre class="cmd mono" aria-label="Command to run">{command}</pre>
+          <div class="row">
+            <button type="button" onclick={() => void copy()}
+              ><Icon name="content_copy" /> Copy command</button
+            >
+            <a class="dl" href={scriptUrl} download={BRIDGE_FILE}
+              ><Icon name="download" /> Download {BRIDGE_FILE}</a
+            >
+          </div>
+        {:else if plan.problem}
+          <p class="bad" role="alert">{plan.problem}</p>
+        {/if}
+      </details>
       <div class="row">
         <button type="submit" class="primary" disabled={!!problem || busy}>
           <Icon name="link" /> Connect
@@ -111,7 +219,7 @@
     top: calc(100% + 0.4rem);
     left: 0;
     z-index: 20;
-    width: min(26rem, 90vw);
+    width: min(31rem, 92vw);
     display: grid;
     gap: 0.5rem;
     padding: 0.8rem;
@@ -135,9 +243,43 @@
   .bad {
     color: var(--err);
   }
-  code {
-    font-family: var(--mono);
+  .help {
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .help > summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+  .oses {
+    display: flex;
+    gap: 0.3rem;
+  }
+  .oses .on {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .cmd {
+    margin: 0;
+    padding: 0.5rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    white-space: pre-wrap;
     word-break: break-all;
+    font-size: 0.82em;
+  }
+  .dl {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
   }
   .row {
     display: flex;

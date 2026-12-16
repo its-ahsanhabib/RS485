@@ -447,11 +447,14 @@ const mapFile = 'docs/tutorial/meter-map.csv';
 {
   const page = await newPage(1200, 760);
   await click(page, 'Network');
+  await page.click('details.help summary');
   await sleep(300);
   await callouts(page, [
     ['input[aria-label="Bridge address"]', 1],
     ['select[aria-label="The device speaks"]', 2],
-    ['form button[type=submit]', 3],
+    ['pre[aria-label="Command to run"]', 3],
+    [{ sel: 'button', text: 'Copy command' }, 4],
+    ['form button[type=submit]', 5],
   ]);
   await shot(page, 't20-network-panel');
   await page.close();

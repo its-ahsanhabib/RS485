@@ -1,7 +1,26 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'node:fs';
+
+/** The bridge is a file of the site: users download it from the app (see src/transport/bridgeHelp.ts). */
+function bridgeScript(): Plugin {
+  const file = 'tools/bridge/rs485-bridge.mjs';
+  return {
+    name: 'serve-bridge-script',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!req.url?.split('?')[0]?.endsWith('/rs485-bridge.mjs')) return next();
+        res.setHeader('content-type', 'text/javascript; charset=utf-8');
+        res.end(fs.readFileSync(file));
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'rs485-bridge.mjs', source: fs.readFileSync(file) });
+    },
+  };
+}
 
 /**
  * GitHub Pages serves the site from /<repo-name>/. CI sets BASE_PATH from the
@@ -20,6 +39,7 @@ export default defineConfig({
   base: resolveBase(),
   plugins: [
     svelte(),
+    bridgeScript(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
@@ -39,6 +59,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,json}'],
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\.mjs$/], // a download link must get the file, not the app
         cleanupOutdatedCaches: true,
       },
     }),

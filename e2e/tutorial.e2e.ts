@@ -284,18 +284,24 @@ describe('Tutorial', () => {
     await app.close();
   });
 
-  it('chapter 11c, the bridge: every command in the tutorial uses options the bridge has', () => {
+  it('chapter 11c, the bridge: every option the tutorial names exists, and the panel writes a command', async () => {
     const md = fs.readFileSync('docs/TUTORIAL.md', 'utf8');
-    const lines = [...md.matchAll(/node tools\/bridge\/rs485-bridge\.mjs ([^`\n]+)/g)].map(
-      (m) => m[1]!,
-    );
-    expect(lines.length).toBeGreaterThanOrEqual(3);
+    const spans = md.match(/`[^`\n]*--[a-z-]+[^`\n]*`/g) ?? [];
+    expect(spans.length).toBeGreaterThanOrEqual(5);
     const usage = execFileSync('node', ['tools/bridge/rs485-bridge.mjs', '--help']).toString();
-    for (const line of lines) {
-      for (const flag of line.match(/--[a-z-]+/g) ?? []) expect(usage, flag).toContain(flag);
+    for (const span of spans) {
+      for (const flag of span.match(/--[a-z-]+/g) ?? []) expect(usage, flag).toContain(flag);
     }
-    // the app's Network panel and the bridge agree on the default address
-    expect(md).toContain('ws://127.0.0.1:8765');
+    expect(md).toContain('ws://127.0.0.1:8765'); // the address the app fills in
+    // the steps of 11c: Network → "Start the bridge on this PC" → a command to copy
+    const app = await openApp(browser);
+    await click(app.page, 'Network');
+    await app.page.click('details.help summary');
+    await waitText(app.page, 'Copy command');
+    expect(
+      await app.page.$eval('pre[aria-label="Command to run"]', (e) => e.textContent),
+    ).toContain('node rs485-bridge.mjs --target tcp://192.168.1.50:502');
+    await app.close();
   });
 
   it('the tutorial file itself exists and every image it links is there', () => {

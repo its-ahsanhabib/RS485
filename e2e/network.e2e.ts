@@ -1,4 +1,5 @@
 import dgram from 'node:dgram';
+import fs from 'node:fs';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -280,5 +281,72 @@ describe('BACnet/IP', () => {
     await app.close();
     await b.close();
     sock.close();
+  });
+});
+
+describe('Help for starting the bridge', () => {
+  const cmd = (page: import('puppeteer-core').Page) =>
+    page.$eval('pre[aria-label="Command to run"]', (e) => e.textContent ?? '');
+
+  it('a failed connection opens it, with a command for this OS that follows the typed address', async () => {
+    const app = await openApp(browser);
+    await click(app.page, 'Network');
+    await fill(app.page, 'Bridge address', 'ws://127.0.0.1:9');
+    await app.page.click('form button[type=submit]');
+    await waitText(app.page, 'Is the bridge running?');
+    // the help opened by itself
+    expect(await app.page.$eval('details.help', (d) => (d as HTMLDetailsElement).open)).toBe(true);
+    // the browser here is Chrome on Linux
+    expect(await app.page.$eval('.oses [aria-pressed=true]', (b) => b.textContent)).toBe('Linux');
+    let c = await cmd(app.page);
+    expect(c).toMatch(
+      /^curl -O https?:\/\/[^ ]+\/rs485-bridge\.mjs && node rs485-bridge\.mjs --target tcp:\/\/192\.168\.1\.50:502 --port 9$/,
+    );
+
+    await click(app.page, 'Windows');
+    c = await cmd(app.page);
+    expect(c).toMatch(/^curl\.exe -O .*rs485-bridge\.mjs; node rs485-bridge\.mjs --target/);
+    expect(await bodyText(app.page)).toContain('PowerShell');
+
+    await fill(app.page, 'Device address', '10.1.2.3:1502');
+    expect(await cmd(app.page)).toContain('--target tcp://10.1.2.3:1502');
+    await fill(app.page, 'Device address', 'x; rm -rf ~');
+    expect(await bodyText(app.page)).toContain('Enter an address such as');
+    expect(await app.page.$('pre[aria-label="Command to run"]')).toBeNull(); // no command for a bad address
+    // (no expectNoErrors: Chrome itself logs the refused WebSocket connection as a console error)
+    await app.close();
+  });
+
+  it('follows what the device speaks: BACnet/IP, raw, and the Simulator option', async () => {
+    const app = await openApp(browser);
+    await click(app.page, 'Network');
+    await app.page.click('details.help summary');
+    await app.page.select('select[aria-label="The device speaks"]', 'bacnet-ip');
+    expect(await cmd(app.page)).toContain('--udp-send udp://192.168.1.255:47808');
+    await app.page.select('select[aria-label="The device speaks"]', 'raw');
+    expect(await cmd(app.page)).toContain('--target tcp://192.168.1.60:4001');
+    await app.page.select('select[aria-label="The device speaks"]', 'modbus-tcp');
+    await app.page.click('details.help input[type=checkbox]');
+    expect(await cmd(app.page)).toContain('--serve tcp://127.0.0.1:1502');
+    expect(await app.page.$('input[aria-label="Device address"]')).toBeNull();
+    expectNoErrors(app);
+    await app.close();
+  });
+
+  it('the site serves the bridge itself, identical to tools/bridge, and the command points at it', async () => {
+    const app = await openApp(browser);
+    const served = await app.page.evaluate(async () => {
+      const r = await fetch('./rs485-bridge.mjs');
+      return { ok: r.ok, type: r.headers.get('content-type'), text: await r.text() };
+    });
+    expect(served.ok).toBe(true);
+    expect(served.type).toMatch(/javascript/);
+    expect(served.text).toBe(fs.readFileSync('tools/bridge/rs485-bridge.mjs', 'utf8'));
+    await click(app.page, 'Network');
+    await app.page.click('details.help summary');
+    const href = await app.page.$eval('a.dl', (a) => (a as HTMLAnchorElement).href);
+    expect(href).toBe(new URL('./rs485-bridge.mjs', app.page.url()).href);
+    expect(await cmd(app.page)).toContain(href);
+    await app.close();
   });
 });

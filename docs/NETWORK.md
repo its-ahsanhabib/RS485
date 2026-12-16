@@ -1,7 +1,12 @@
 # Network connections (the bridge)
 
 A web page cannot open a TCP socket. To reach a device over Ethernet, run the **bridge** on a PC on the
-same network. It is one file, with no dependencies, for Node 18 or newer:
+same network. It is one file, with no dependencies, for Node 18 or newer.
+
+**The easy way:** press **Network** in the app and open **Start the bridge on this PC**. The app detects
+your operating system and writes the command to paste (it downloads the bridge from the site itself, so you
+do not need this repository). If a connection fails because the bridge is not running, the panel opens that
+help by itself. By hand, from a clone of the repository:
 
 ```
 node tools/bridge/rs485-bridge.mjs --target tcp://192.168.1.50:502
