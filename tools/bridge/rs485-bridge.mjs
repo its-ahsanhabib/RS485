@@ -355,6 +355,16 @@ export async function startBridge(opts) {
       if (localAddrs.has(rinfo.address) && rinfo.port === udpPort) return;
       if (!activePage) return;
       peers.add(`${rinfo.address}:${rinfo.port}`);
+      // a BBMD we are allowed to talk to forwards other devices' broadcasts (BVLC Forwarded-NPDU, 0x04,
+      // with the original sender's address in front of the NPDU): those devices may be answered directly
+      if (
+        allowedHosts.has(rinfo.address) &&
+        data.length >= 10 &&
+        data[0] === 0x81 &&
+        data[1] === 0x04
+      ) {
+        peers.add(`${data[4]}.${data[5]}.${data[6]}.${data[7]}:${(data[8] << 8) | data[9]}`);
+      }
       if (peers.size > 1024) peers.delete(peers.values().next().value);
       const head = Buffer.alloc(6);
       const o = rinfo.address.split('.').map(Number);
@@ -425,7 +435,7 @@ Usage: node tools/bridge/rs485-bridge.mjs --target tcp://HOST:PORT [options]
                       broadcast, e.g. udp://192.168.1.255:47808
   --udp-bind N        local UDP port (default 47808; 0 = any, enough for unicast to devices)
   --allow HOST        UDP mode: also let the page send to this IPv4 address (repeatable);
-                      devices that have answered are allowed automatically
+                      devices that have answered (or that a BBMD forwarded) are allowed automatically
   --port N            WebSocket port on this PC (default 8765)
   --allow-origin URL  also accept pages from this origin (repeatable). Always allowed:
                       ${DEFAULT_ORIGINS.join(', ')}, and localhost

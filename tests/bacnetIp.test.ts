@@ -119,7 +119,7 @@ describe('parse', () => {
   });
   it('decodes BVLC-Result and Forwarded-NPDU', () => {
     const r = parse(wrapBvlc([1, 2, 3, 4, 0xba, 0xc0], 0x00, [0x00, 0x30]));
-    expect(r.summary).toMatch(/NAK 0x0030/);
+    expect(r.summary).toMatch(/NAK \(0x0030\)/);
     expect(r.kind).toBe('response');
     const fwd = wrapBvlc(
       [1, 2, 3, 4, 0xba, 0xc0],
@@ -434,6 +434,70 @@ describe('bridge --udp-send', () => {
     await t.write(build({ message: 4, address: `127.0.0.2:${otherPort}` }));
     await waitFor(() => received.length === 1);
     expect(fmt(Uint8Array.from(received[0]!))).toBe('81 0A 00 0C 01 20 FF FF 00 FF 10 08');
+  });
+
+  it('a device named by the BBMD (Forwarded-NPDU) may be written to; any other host may not', async () => {
+    // the "BBMD": answers any datagram with a Forwarded-NPDU that says "this came from 127.0.0.2:<port>"
+    const target = dgram.createSocket('udp4');
+    const device = dgram.createSocket('udp4');
+    const stranger = dgram.createSocket('udp4');
+    const gotDevice: Buffer[] = [];
+    const gotStranger: Buffer[] = [];
+    device.on('message', (m) => gotDevice.push(m));
+    stranger.on('message', (m) => gotStranger.push(m));
+    await Promise.all(
+      [device, stranger].map((x) => new Promise<void>((r) => x.bind(0, '127.0.0.2', r))),
+    );
+    await new Promise<void>((r) => target.bind(0, '127.0.0.1', r));
+    cleanups.push(() => void [target, device, stranger].forEach((x) => x.close()));
+    const devicePort = (device.address() as AddressInfo).port;
+    const strangerPort = (stranger.address() as AddressInfo).port;
+    target.on('message', (_m, rinfo) => {
+      const fwd = Buffer.from([
+        0x81,
+        0x04,
+        0x00,
+        0x0e,
+        127,
+        0,
+        0,
+        2,
+        devicePort >> 8,
+        devicePort & 0xff,
+        0x01,
+        0x20,
+        0xff,
+        0xff,
+        0x00,
+        0xff,
+        0x10,
+        0x00,
+      ]);
+      fwd.writeUInt16BE(fwd.length, 2);
+      target.send(fwd, rinfo.port, rinfo.address);
+    });
+    const b = (await startBridge({
+      udpSend: `udp://127.0.0.1:${(target.address() as AddressInfo).port}`,
+      udpBind: 0,
+      port: 0,
+    })) as { port: number; close(): Promise<void> };
+    cleanups.push(() => b.close());
+    const t = new WebSocketTransport(
+      `ws://127.0.0.1:${b.port}`,
+      WebSocket as unknown as WebSocketCtor,
+    );
+    await t.open();
+    cleanups.push(() => t.close());
+    const got: Uint8Array[] = [];
+    t.onData((c) => got.push(c.bytes));
+    await t.write(build({ message: 11, ttl: 60 })); // to the BBMD (the default address)
+    await waitFor(() => got.length === 1);
+    expect(parse(got[0]!).fields.origin).toBe(`127.0.0.2:${devicePort}`);
+    await t.write(build({ message: 4, address: `127.0.0.2:${devicePort}` }));
+    await t.write(build({ message: 4, address: `127.0.0.2:${strangerPort}` }));
+    await waitFor(() => gotDevice.length === 1);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(gotStranger).toHaveLength(0);
   });
 
   it('needs exactly one mode and a valid address', async () => {

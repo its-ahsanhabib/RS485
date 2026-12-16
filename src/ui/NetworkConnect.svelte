@@ -168,6 +168,12 @@
             />
           </label>
         {/if}
+        {#if speaks === 'bacnet-ip'}
+          <p class="hint">
+            Devices on other subnets? Type the address of your BBMD here instead (for example
+            192.168.1.1) and tick “Through a BBMD” under Find devices in the Builder.
+          </p>
+        {/if}
         {#if speaks === 'modbus-tcp'}
           <label class="check">
             <input type="checkbox" bind:checked={simulate} />

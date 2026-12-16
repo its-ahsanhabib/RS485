@@ -611,7 +611,8 @@ Choices made where the spec was open, newest last.
 - **BACnet/IP datagrams carry a 6-byte peer address** (IPv4 + port) in front of the BVLC message. That is
   not part of the standard; it is the bridge's envelope, so the page knows who answered and can address one
   device. All zeros means "the bridge default". The NPDU/APDU code is shared with MS/TP.
-- **Not covered:** BACnet routing, BBMD and foreign-device registration, segmentation; Modbus TCP over TLS;
+- **Foreign-device registration:** the page can register with a BBMD and ask it to distribute a Who-Is, so devices on other subnets are found. The bridge allows direct traffic to devices a BBMD it may talk to has forwarded (their address is in the Forwarded-NPDU), no more.
+- **Not covered:** BACnet routing, BBMD tables, segmentation; Modbus TCP over TLS;
   IPv6. **Not verified against real devices**: only against the app's own demo devices, a fake TCP server and
   UDP device, and the spec's example bytes.
 - **Tests:** 780 unit and 61 browser tests, including real TCP and UDP sockets through the bridge, and a test

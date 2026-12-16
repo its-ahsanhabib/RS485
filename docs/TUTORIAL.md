@@ -624,6 +624,11 @@ answer. Asking for element 0 gives the count, and elements 1, 2, 3… give the o
 small and the device never has to split it into segments. In the Builder you can do the same by hand: set
 **Property** to `object-list` and **Array index** to `0`, `1`, `2`…
 
+▶️ **Devices on another subnet.** A broadcast stops at the router, so Who-Is finds only your own subnet.
+A **BBMD** on the network can pass it on. Tick **Through a BBMD (devices on other subnets)** and press **Find
+devices** again: the app first registers with the BBMD (the demo shows "Registered for 300 s"), then asks it
+to distribute the Who-Is. On a real network, start the bridge with the BBMD's address as `--udp-send`.
+
 🧠 **Check yourself:** why is Who-Is a broadcast but ReadProperty is not?
 <details><summary>Answer</summary>With Who-Is you do not yet know who is there, so you ask everyone. ReadProperty is a question to one device you already know, so it goes to that device only.</details>
 

@@ -10,6 +10,8 @@
   let busy = $state(false);
   let searched = $state(false);
   let error = $state<string | null>(null);
+  let viaBbmd = $state(false);
+  let registered = $state<number | null>(null);
 
   /** The device whose objects are listed (or being listed) below the table. */
   let listing = $state<{
@@ -28,10 +30,15 @@
     busy = true;
     error = null;
     devices = [];
+    registered = null;
     try {
       devices = await discoverDevices(
         { send, onRx: (cb) => onBusEvent((e) => e.dir === 'rx' && cb(e)) },
-        { onDevice: (d) => (devices = [...devices, d].sort((a, b) => a.instance - b.instance)) },
+        {
+          bbmd: viaBbmd ? {} : undefined,
+          onRegistered: (ttl) => (registered = ttl),
+          onDevice: (d) => (devices = [...devices, d].sort((a, b) => a.instance - b.instance)),
+        },
       );
       searched = true;
     } catch (e) {
@@ -97,10 +104,20 @@
       <Icon name="search" />
       {busy ? 'Listening for I-Am…' : 'Find devices (Who-Is)'}
     </button>
-    <span class="muted"
-      >Sends a Who-Is to the bridge's default address and lists the devices that answer.</span
-    >
+    <label class="check">
+      <input type="checkbox" bind:checked={viaBbmd} />
+      Through a BBMD (devices on other subnets)
+    </label>
   </div>
+  <p class="muted">
+    {#if viaBbmd}
+      Registers with the BBMD at the bridge's address as a foreign device, then asks it to pass the
+      Who-Is on to its networks.{#if registered !== null}
+        Registered for {registered} s.{/if}
+    {:else}
+      Sends a Who-Is to the bridge's default address and lists the devices that answer.
+    {/if}
+  </p>
   {#if error}<p class="bad" role="alert">{error}</p>{/if}
   {#if devices.length}
     <table aria-label="Devices found">
@@ -205,6 +222,11 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
+  }
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
   }
   .bad {
     color: var(--err);

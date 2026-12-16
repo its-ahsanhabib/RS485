@@ -267,6 +267,23 @@ describe('BACnet/IP', () => {
     await app.close();
   });
 
+  it('demo BBMD: Through a BBMD registers, then lists the devices it forwards', async () => {
+    const app = await openApp(browser);
+    await openDemo(app.page, 'bacnet-ip');
+    await nav(app.page, 'Builder');
+    await clickTab(app.page, 'BACnet/IP');
+    await app.page.click('.disc input[type=checkbox]');
+    await click(app.page, 'Find devices (Who-Is)');
+    await waitText(app.page, 'Registered for 300 s');
+    await waitText(app.page, '192.168.1.51:47808');
+    const t = await bodyText(app.page);
+    expect(t).toContain('192.168.1.50:47808');
+    expect(t).toMatch(/1001/);
+    expect(t).toMatch(/1002/);
+    expectNoErrors(app);
+    await app.close();
+  });
+
   it('through the bridge in UDP mode: real datagrams to a fake device', async () => {
     const sock = dgram.createSocket('udp4');
     const node = new BacnetIpNode([

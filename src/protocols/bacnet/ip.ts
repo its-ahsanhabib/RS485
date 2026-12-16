@@ -30,6 +30,16 @@ export const BVLC_FUNCTIONS: Record<number, string> = {
   0x0b: 'Original-Broadcast-NPDU',
 };
 
+export const BVLC_RESULTS: Record<number, string> = {
+  0x0000: 'success',
+  0x0010: 'Write-Broadcast-Distribution-Table NAK',
+  0x0020: 'Read-Broadcast-Distribution-Table NAK',
+  0x0030: 'Register-Foreign-Device NAK',
+  0x0040: 'Read-Foreign-Device-Table NAK',
+  0x0050: 'Delete-Foreign-Device-Table-Entry NAK',
+  0x0060: 'Distribute-Broadcast-To-Network NAK',
+};
+
 const u16 = (b: Uint8Array, i: number) => (b[i]! << 8) | b[i + 1]!;
 
 /** `a.b.c.d` or `a.b.c.d:port` → 6 bytes. Empty means "the bridge's default address" (all zeros). */
@@ -97,14 +107,32 @@ const properties: FieldsSchema['properties'] = {
 for (const [k, v] of Object.entries(bacnetFieldsSchema.properties)) {
   if (shown.has(k)) properties[k] = v;
 }
+/** Messages only BACnet/IP has: a foreign device talking to a BBMD (BACnet Broadcast Management Device). */
+const REGISTER = 11;
+const WHO_IS_VIA_BBMD = 12;
 properties.message = {
   ...bacnetFieldsSchema.properties.message!,
   minimum: 4,
+  maximum: WHO_IS_VIA_BBMD,
   default: 4,
-  'x-options': MESSAGES.filter((m) => m.value >= 4).map((m) => ({
-    value: m.value,
-    label: m.label,
-  })),
+  'x-options': [
+    ...MESSAGES.filter((m) => m.value >= 4).map((m) => ({ value: m.value, label: m.label })),
+    { value: REGISTER, label: 'BBMD: Register as a foreign device' },
+    { value: WHO_IS_VIA_BBMD, label: 'BBMD: Who-Is through the BBMD' },
+  ],
+};
+for (const k of ['lowLimit', 'highLimit']) {
+  const p = properties[k];
+  if (p) properties[k] = { ...p, 'x-showWhen': { message: [5, WHO_IS_VIA_BBMD] } };
+}
+properties.ttl = {
+  type: 'integer',
+  title: 'Time to live (seconds)',
+  minimum: 1,
+  maximum: 65535,
+  default: 300,
+  description: 'How long the BBMD keeps forwarding broadcasts to you after this registration.',
+  'x-showWhen': { message: [REGISTER] },
 };
 properties.broadcast = {
   type: 'boolean',
@@ -118,10 +146,25 @@ export const fieldsSchema: FieldsSchema = { type: 'object', properties };
 
 export function build(f: Record<string, unknown>): Uint8Array {
   const raw = f.message === undefined || f.message === '' ? 4 : Number(f.message);
-  if (!Number.isInteger(raw) || raw < 4 || raw > 10) {
-    throw new FieldError('message', 'message must be 4–10');
+  if (!Number.isInteger(raw) || raw < 4 || raw > WHO_IS_VIA_BBMD) {
+    throw new FieldError('message', `message must be 4–${WHO_IS_VIA_BBMD}`);
   }
   const address = addressBytes(typeof f.address === 'string' ? f.address : '');
+  if (raw === REGISTER) {
+    const v = f.ttl === undefined || f.ttl === '' ? 300 : Number(f.ttl);
+    if (!Number.isInteger(v) || v < 1 || v > 65535) {
+      throw new FieldError('ttl', 'Time to live must be 1–65535 seconds');
+    }
+    const body = Uint8Array.of(v >> 8, v & 0xff);
+    return wrapBvlc(address, 0x05, body);
+  }
+  if (raw === WHO_IS_VIA_BBMD) {
+    const lo = f.lowLimit === undefined || f.lowLimit === '' ? 0 : Number(f.lowLimit);
+    const hi = f.highLimit === undefined || f.highLimit === '' ? 4194303 : Number(f.highLimit);
+    const ranged = lo !== 0 || hi !== 4194303;
+    const service = buildService({ ...f, lowLimit: lo, highLimit: hi }, ranged ? 5 : 4);
+    return wrapBvlc(address, 0x09, service.data);
+  }
   const service = buildService(f, raw);
   // Who-Is and I-Am are broadcasts; a typed address makes them unicast
   const broadcastKind = raw >= 4 && raw <= 6 ? true : raw === 10 && f.broadcast === true;
@@ -189,17 +232,20 @@ export function parse(frame: Uint8Array): ParsedFrame {
     } else if (fn === 0x00 && frame.length >= 12) {
       const code = u16(frame, 10);
       fields.result = code;
+      const hexCode = `0x${code.toString(16).toUpperCase().padStart(4, '0')}`;
+      const meaning = BVLC_RESULTS[code] ?? (code === 0 ? 'success' : 'NAK');
       spans.push({
         start: 10,
         end: 12,
         name: 'Result code',
-        value:
-          code === 0
-            ? '0 (success)'
-            : `0x${code.toString(16).toUpperCase().padStart(4, '0')} (NAK)`,
+        value: code === 0 ? '0 (success)' : `${hexCode} (${meaning})`,
       });
-      summary +=
-        code === 0 ? ': success' : `: NAK 0x${code.toString(16).toUpperCase().padStart(4, '0')}`;
+      summary += code === 0 ? ': success' : `: ${meaning} (${hexCode})`;
+    } else if (fn === 0x05 && frame.length >= 12) {
+      const ttl = u16(frame, 10);
+      fields.ttl = ttl;
+      spans.push({ start: 10, end: 12, name: 'Time to live', value: `${ttl} s` });
+      summary += `: time to live ${ttl} s`;
     } else if (frame.length > 10) {
       spans.push({
         start: 10,
@@ -226,10 +272,18 @@ export function parse(frame: Uint8Array): ParsedFrame {
 
 /** Only a confirmed request (ReadProperty, WriteProperty…) is answered; Who-Is gets many answers instead. */
 const expectsResponse = (req: ParsedFrame): boolean =>
-  req.fields.apduType === 'Confirmed-Request' && req.fields.function === 0x0a;
+  (req.fields.apduType === 'Confirmed-Request' && req.fields.function === 0x0a) ||
+  req.fields.function === 0x05;
 
 /** The answer carries our invoke id, and comes from the device we asked (when we named one). */
 function pair(req: ParsedFrame, res: ParsedFrame): boolean {
+  // a registration is answered by a BVLC-Result from the BBMD
+  if (req.fields.function === 0x05) {
+    return (
+      res.fields.function === 0x00 &&
+      (req.fields.address === 'default' || req.fields.address === res.fields.address)
+    );
+  }
   if (res.fields.isResponse !== true || res.fields.invokeId !== req.fields.invokeId) return false;
   return req.fields.address === 'default' || req.fields.address === res.fields.address;
 }

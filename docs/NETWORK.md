@@ -63,9 +63,18 @@ answer needs segmentation, and a missing answer is asked for once more before it
   devices that answer you directly still will.
 - **What the page may send to:** the `--udp-send` address, devices that have already sent something, and
   hosts you name with `--allow HOST`. To read a device you have not discovered, add `--allow 192.168.1.50`.
-- Not included: routing between networks (the page does not set up NPDU routing), BBMD and
-  foreign-device registration (BVLC messages can be sent with the custom message, not automated), and
-  segmented messages.
+- **Devices on another subnet (BBMD).** A broadcast does not cross routers. If a **BBMD** (BACnet
+  Broadcast Management Device) on your network passes broadcasts between subnets, the page can join it as a
+  **foreign device**: start the bridge with the BBMD's address, `--udp-send udp://192.168.1.1:47808`, tick
+  **Through a BBMD** under **Find devices**, and press the button. The page sends _Register-Foreign-Device_
+  (300 s), waits for the BBMD's _BVLC-Result_, then sends the Who-Is wrapped in
+  _Distribute-Broadcast-To-Network_. The answers come back as _Forwarded-NPDU_, which carries the real
+  address of each device; the bridge lets the page talk to those devices directly (only when the BBMD itself
+  is an allowed host). Registration lasts the time to live; press the button again after it runs out. In the
+  Builder the same two steps are the messages **BBMD: Register as a foreign device** and **BBMD: Who-Is
+  through the BBMD**. A BBMD that is not set up for your PC answers with a NAK, which is shown by name.
+- Not included: routing between networks (the page does not set up NPDU routing), BBMD tables
+  (reading or writing the broadcast distribution table), and segmented messages.
 - There is also a **Demo: BACnet/IP devices** in the top bar: two pretend devices (1001 and 1002).
 
 ### Serve mode: let a TCP client talk to the page
