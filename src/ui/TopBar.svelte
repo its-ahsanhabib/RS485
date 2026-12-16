@@ -5,6 +5,7 @@
   import { connectDemo, connectSerial, disconnect, reconnectLast } from '../app/connection';
   import type { MockMode } from '../transport/mock';
   import PortSettings from './PortSettings.svelte';
+  import NetworkConnect from './NetworkConnect.svelte';
   import Icon from './Icon.svelte';
   import { paletteUi } from '../app/palette.svelte';
 
@@ -40,6 +41,7 @@
       >
         <Icon name="usb" /> Connect
       </button>
+      <NetworkConnect />
       {#if app.port.remembered}
         <button
           disabled={busy}
@@ -72,7 +74,9 @@
     </span>
   </div>
 
-  <PortSettings disabled={connected} />
+  {#if app.port.kind !== 'ws'}
+    <PortSettings disabled={connected} />
+  {/if}
   <span class="tools">
     <button
       type="button"
@@ -106,7 +110,9 @@
       title="Keyboard shortcuts (?)"
       aria-label="Keyboard shortcuts"><Icon name="keyboard" /></button
     >
-    <span class="bus-label mono" title="Current bus settings">{busLabel(app.bus)}</span>
+    {#if app.port.kind !== 'ws'}
+      <span class="bus-label mono" title="Current bus settings">{busLabel(app.bus)}</span>
+    {/if}
   </span>
 </header>
 

@@ -16,7 +16,7 @@ export const app = $state({
   collapsed: initial.collapsed as string[],
   port: {
     status: 'disconnected' as PortStatus,
-    kind: null as 'serial' | 'mock' | null,
+    kind: null as 'serial' | 'mock' | 'ws' | null,
     label: null as string | null,
     error: null as string | null,
     /** Label of a previously used port that is still granted, offered as "Reconnect". */

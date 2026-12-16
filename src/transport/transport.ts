@@ -12,9 +12,9 @@ export interface TransportCloseInfo {
   error?: Error;
 }
 
-/** Everything the app needs from a byte pipe. Implemented by SerialTransport and MockTransport. */
+/** Everything the app needs from a byte pipe. Implemented by SerialTransport, WebSocketTransport (network, via the bridge) and MockTransport. */
 export interface Transport {
-  readonly kind: 'serial' | 'mock';
+  readonly kind: 'serial' | 'mock' | 'ws';
   readonly label: string;
   readonly isOpen: boolean;
   open(bus: BusSettings): Promise<void>;

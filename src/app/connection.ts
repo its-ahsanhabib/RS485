@@ -10,6 +10,7 @@ import {
   requestPort,
   type UsbFilter,
 } from '../transport/serial';
+import { WebSocketTransport } from '../transport/webSocket';
 import type { Transport } from '../transport/transport';
 import { busLabel } from '../transport/types';
 import { loadLastPort, matchPort, saveLastPort } from '../transport/portMemory';
@@ -88,7 +89,12 @@ async function attach(next: Transport): Promise<boolean> {
   app.port.status = 'connected';
   app.port.kind = next.kind;
   app.port.label = next.label;
-  notify('info', `Connected to ${next.label} at ${busLabel(app.bus)}`);
+  notify(
+    'info',
+    next.kind === 'ws'
+      ? `Connected to ${next.label}`
+      : `Connected to ${next.label} at ${busLabel(app.bus)}`,
+  );
   return true;
 }
 
@@ -123,6 +129,11 @@ export async function connectSerial(
 export async function reconnectLast(): Promise<boolean> {
   if (!rememberedPort) return false;
   return connectSerial(rememberedPort);
+}
+
+/** Open a network link through the local bridge (`tools/bridge`). */
+export function connectNetwork(url: string): Promise<boolean> {
+  return attach(new WebSocketTransport(url.trim()));
 }
 
 export function connectDemo(mode: MockMode): Promise<boolean> {

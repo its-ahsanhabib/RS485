@@ -67,6 +67,12 @@ browser and talks to the serial adapter through the Web Serial API.
 Serial access needs the **Web Serial API**: **Chrome or Edge on desktop**, over HTTPS or `localhost`.
 In other browsers the app starts in offline mode (builder, library, plot replay, saved captures).
 
+## Network connections
+
+A browser cannot open TCP sockets, so a one-file helper relays for the page:
+`node tools/bridge/rs485-bridge.mjs --target tcp://192.168.1.50:502`, then **Network** in the top bar.
+Serial servers (raw TCP) work already; Modbus TCP and BACnet/IP are being added. See [`docs/NETWORK.md`](docs/NETWORK.md).
+
 ## Try it without hardware
 
 Open any **Demo** port in the top bar: a Modbus RTU or ASCII slave, a DNP3 outstation (or a DNP3 master that polls you), a BACnet MS/TP
@@ -124,6 +130,7 @@ from `/<repo-name>/`; the workflow passes the repository name as the build's bas
 
 - [`docs/TUTORIAL.md`](docs/TUTORIAL.md): a hands-on tutorial (about 90 minutes, no hardware needed: it uses the Demo
   ports), also as a [PDF](docs/RS485-Toolkit-Tutorial.pdf)
+- [`docs/NETWORK.md`](docs/NETWORK.md): connecting over TCP through the local bridge
 - [`docs/PROTOCOL_PLUGINS.md`](docs/PROTOCOL_PLUGINS.md): the plugin interface, the built-in protocols and the custom protocol definition format
 - [`docs/JSON_FORMAT.md`](docs/JSON_FORMAT.md): the `rs485kit/2` export format and versioning
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): what was decided where the spec was open, phase by phase
@@ -131,7 +138,7 @@ from `/<repo-name>/`; the workflow passes the repository name as the build's bas
 
 ## Privacy
 
-Everything stays in your browser (IndexedDB). There are no analytics and no network calls at runtime.
+Everything stays in your browser (IndexedDB). There are no analytics and no network calls at runtime. The one exception is a connection you start yourself with **Network**, which talks to the bridge on your own PC.
 Data leaves your machine only when you export a file or copy a share link, and a share link keeps its
 data in the part of the address after `#`, which browsers never send to a server.
 

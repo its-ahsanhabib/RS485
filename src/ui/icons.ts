@@ -59,6 +59,7 @@ import i_zoom_out from '@material-symbols/svg-400/outlined/zoom_out.svg?raw';
 import i_unfold_less from '@material-symbols/svg-400/outlined/unfold_less.svg?raw';
 import i_unfold_more from '@material-symbols/svg-400/outlined/unfold_more.svg?raw';
 import i_keyboard_return from '@material-symbols/svg-400/outlined/keyboard_return.svg?raw';
+import i_link from '@material-symbols/svg-400/outlined/link.svg?raw';
 import i_lan from '@material-symbols/svg-400/outlined/lan.svg?raw';
 
 export const ICONS = {
@@ -121,6 +122,7 @@ export const ICONS = {
   unfold_more: i_unfold_more,
   keyboard_return: i_keyboard_return,
   lan: i_lan,
+  link: i_link,
 } as const;
 
 export type IconName = keyof typeof ICONS;

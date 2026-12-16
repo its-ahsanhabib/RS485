@@ -1,6 +1,7 @@
 # Plan: Modbus and BACnet over IP
 
-Status: **plan, not built yet** (branch `ip-transports`).
+Status: **phase 1 done** (transport, bridge, connection UI; see [NETWORK.md](NETWORK.md)). Phases 2–4 open.
+BACnet/IP (UDP) is the confirmed BACnet target.
 
 ## The constraint
 
@@ -10,11 +11,11 @@ backend and no network calls of its own, so the something has to be a small prog
 
 ## Options
 
-| Option                                             | Works from the hosted page?                 | Effort | Verdict                    |
-| -------------------------------------------------- | ------------------------------------------- | ------ | -------------------------- |
-| **A. Local WebSocket bridge** (`rs485-bridge`)     | Yes. `ws://localhost` is allowed from https | Medium | **Recommended**            |
-| B. Direct Sockets API                              | Only in Chrome Isolated Web Apps            | High   | Not for a GitHub Pages site |
-| C. Serial device server (RFC 2217 / raw TCP to RS-485) | Needs a bridge anyway                   | Medium | Falls out of A for free    |
+| Option                                                 | Works from the hosted page?                 | Effort | Verdict                     |
+| ------------------------------------------------------ | ------------------------------------------- | ------ | --------------------------- |
+| **A. Local WebSocket bridge** (`rs485-bridge`)         | Yes. `ws://localhost` is allowed from https | Medium | **Recommended**             |
+| B. Direct Sockets API                                  | Only in Chrome Isolated Web Apps            | High   | Not for a GitHub Pages site |
+| C. Serial device server (RFC 2217 / raw TCP to RS-485) | Needs a bridge anyway                       | Medium | Falls out of A for free     |
 
 ## Recommended design (A)
 
@@ -25,7 +26,7 @@ backend and no network calls of its own, so the something has to be a small prog
    `ws://127.0.0.1:<port>` and relays to one of:
    - `tcp://host:502`: Modbus TCP, or any raw TCP serial server
    - `udp://:47808`: BACnet/IP, with broadcast for Who-Is
-   It binds to localhost only and accepts only the configured target.
+     It binds to localhost only and accepts only the configured target.
 3. **Protocols**
    - **Modbus TCP**: MBAP header (transaction id, protocol 0, length, unit id) plus the same PDU.
      There is no CRC. New plugin `modbus-tcp` reusing the PDU code of `modbus-rtu`. The poller matches
