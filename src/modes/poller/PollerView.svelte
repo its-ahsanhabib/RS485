@@ -130,6 +130,11 @@
 
 <section class="poller">
   <h2>Bulk poller</h2>
+  {#if app.port.modbusTcp}
+    <p class="muted">
+      Framing: <strong>Modbus TCP</strong> (set when connecting). The slave address is the unit id.
+    </p>
+  {/if}
 
   <div class="card">
     <div class="jobbar">

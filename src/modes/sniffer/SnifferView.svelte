@@ -75,7 +75,12 @@
   const hex2 = (n: number | null) =>
     n === null ? '–' : n.toString(16).toUpperCase().padStart(2, '0');
   const fcTitle = (fc: number | null) =>
-    fc === null ? '' : fnLabel(fc) + (fc & 0x80 && proto.id === 'modbus-rtu' ? ' (exception)' : '');
+    fc === null
+      ? ''
+      : fnLabel(fc) +
+        (fc & 0x80 && (proto.id === 'modbus-rtu' || proto.id === 'modbus-tcp')
+          ? ' (exception)'
+          : '');
   const proto = $derived(activeProtocol());
   const fnLabel = (fc: number) => proto.functionLabel?.(fc) ?? '';
   const protocols = listSnifferProtocols();

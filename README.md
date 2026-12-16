@@ -71,11 +71,11 @@ In other browsers the app starts in offline mode (builder, library, plot replay,
 
 A browser cannot open TCP sockets, so a one-file helper relays for the page:
 `node tools/bridge/rs485-bridge.mjs --target tcp://192.168.1.50:502`, then **Network** in the top bar.
-Serial servers (raw TCP) work already; Modbus TCP and BACnet/IP are being added. See [`docs/NETWORK.md`](docs/NETWORK.md).
+Modbus TCP (builder, poller, sniffer, and the simulator answering a SCADA) and serial servers in raw TCP mode work now; BACnet/IP is next. See [`docs/NETWORK.md`](docs/NETWORK.md).
 
 ## Try it without hardware
 
-Open any **Demo** port in the top bar: a Modbus RTU or ASCII slave, a DNP3 outstation (or a DNP3 master that polls you), a BACnet MS/TP
+Open any **Demo** port in the top bar: a Modbus RTU, ASCII or TCP slave, a DNP3 outstation (or a DNP3 master that polls you), a BACnet MS/TP
 node, a PROFIBUS DP slave, a DMX512 source (for the monitor), a loopback, a simulated bus conversation
 (for the Sniffer), or a master that polls you (for the Simulator).
 
@@ -85,14 +85,15 @@ How far each protocol has been checked. "Verified" means against published test 
 implementations; "from the standard" means written from the specification and tested by round trips, so
 a capture from a real device is the next test.
 
-| Protocol           | Builder | Sniffer | Notes                                                                                                                                                                                         |
-| ------------------ | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Modbus RTU / ASCII | yes     | yes     | Verified (CRC/LRC vectors, spec examples); poller and simulator                                                                                                                               |
-| DNP3 (serial)      | yes     | yes     | Link CRC verified against a published frame; layers above from the standard. Master (poller) and outstation simulator, tested against each other; no unsolicited responses or control outputs |
-| BACnet MS/TP       | yes     | yes     | Header CRC verified against a published header; data CRC and APDU encodings from the standard. Experimental node, not a token-passing master                                                  |
-| PROFIBUS DP        | yes     | yes     | From the standard only; treat decoded status bits as unverified. No GSD parsing                                                                                                               |
-| DMX512             | sender  | monitor | Needs adapter support for BREAK; both BREAK methods are adapter-dependent                                                                                                                     |
-| Pelco-D / P        | yes     | no      | One-way protocol                                                                                                                                                                              |
+| Protocol           | Builder | Sniffer | Notes                                                                                                                                                                                                      |
+| ------------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modbus RTU / ASCII | yes     | yes     | Verified (CRC/LRC vectors, spec examples); poller and simulator                                                                                                                                            |
+| Modbus TCP         | yes     | yes     | Over a network link only (see below). MBAP framing from the spec's examples; tested against the app's own slave and a real TCP server through the bridge. Poller and simulator; not tried on real hardware |
+| DNP3 (serial)      | yes     | yes     | Link CRC verified against a published frame; layers above from the standard. Master (poller) and outstation simulator, tested against each other; no unsolicited responses or control outputs              |
+| BACnet MS/TP       | yes     | yes     | Header CRC verified against a published header; data CRC and APDU encodings from the standard. Experimental node, not a token-passing master                                                               |
+| PROFIBUS DP        | yes     | yes     | From the standard only; treat decoded status bits as unverified. No GSD parsing                                                                                                                            |
+| DMX512             | sender  | monitor | Needs adapter support for BREAK; both BREAK methods are adapter-dependent                                                                                                                                  |
+| Pelco-D / P        | yes     | no      | One-way protocol                                                                                                                                                                                           |
 
 ## Development
 

@@ -3,7 +3,23 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from 'puppeteer-core';
 import { startBridge } from '../tools/bridge/rs485-bridge.mjs';
-import { bodyText, click, expectNoErrors, fill, launch, nav, openApp, waitText } from './helpers';
+import { MbapFramer } from '../src/framing/mbapFramer';
+import { appendChecksum } from '../src/crc';
+import { build, wrapMbap } from '../src/protocols/modbusTcp';
+import { ModbusSlaveSim } from '../src/transport/modbusSlaveSim';
+import { formatHex } from '../src/util/hex';
+import {
+  bodyText,
+  click,
+  clickTab,
+  expectNoErrors,
+  fill,
+  launch,
+  nav,
+  openApp,
+  openDemo,
+  waitText,
+} from './helpers';
 
 let browser: Browser;
 let device: net.Server;
@@ -76,5 +92,131 @@ describe('Network connection through the bridge', () => {
     await b.close();
     dead.close();
     await app.close();
+  });
+});
+
+/** A real Modbus TCP server (the register memory of the app's own slave model behind an MBAP framer). */
+function startModbusTcpServer(): Promise<{ port: number; close(): void; requests: number[] }> {
+  const requests: number[] = [];
+  const slave = new ModbusSlaveSim({ demoData: true });
+  const server = net.createServer((sock) => {
+    const framer = new MbapFramer({
+      onFrame: (f) => {
+        requests.push((f[0]! << 8) | f[1]!);
+        const res = slave.handle(appendChecksum(f.subarray(6), 'crc16-modbus'));
+        if (res) sock.write(wrapMbap((f[0]! << 8) | f[1]!, res.subarray(0, res.length - 2)));
+      },
+    });
+    sock.on('data', (d) => framer.push(new Uint8Array(d)));
+    sock.on('error', () => {});
+  });
+  return new Promise((resolve) =>
+    server.listen(0, '127.0.0.1', () =>
+      resolve({
+        port: (server.address() as AddressInfo).port,
+        close: () => server.close(),
+        requests,
+      }),
+    ),
+  );
+}
+
+describe('Modbus TCP', () => {
+  it('polls the demo Modbus TCP slave (Poller shows the framing)', async () => {
+    const app = await openApp(browser);
+    await openDemo(app.page, 'modbus-tcp');
+    await nav(app.page, 'Poller');
+    await waitText(app.page, 'Framing: Modbus TCP');
+    await fill(app.page, 'Count', '20');
+    await fill(app.page, 'Interval (ms)', '100');
+    await click(app.page, 'Start polling');
+    await app.page.waitForFunction(() => {
+      const m = /Requests\s*\n?\s*(\d+)/.exec(document.body.innerText);
+      return m && Number(m[1]) >= 5;
+    });
+    expect(await bodyText(app.page)).toMatch(/Timeouts\s*\n?\s*0/);
+    await click(app.page, 'Stop');
+    expectNoErrors(app);
+    await app.close();
+  });
+
+  it('Builder: Modbus TCP shows the MBAP header, sends, and decodes the answer', async () => {
+    const app = await openApp(browser);
+    await openDemo(app.page, 'modbus-tcp');
+    await nav(app.page, 'Builder');
+    await clickTab(app.page, 'Modbus TCP');
+    await waitText(app.page, 'Transaction id');
+    await click(app.page, 'Send');
+    await waitText(app.page, /1 attempt/);
+    const t = await bodyText(app.page);
+    expect(t).toMatch(/Response\s*OK/);
+    expect(t).toMatch(/transaction\s+1\s+protocol\s+0\s+length\s+6\s+unit\s+1/);
+    expectNoErrors(app);
+    await app.close();
+  });
+
+  it('Poller over the network reaches a real Modbus TCP server through the bridge', async () => {
+    const srv = await startModbusTcpServer();
+    const b = await startBridge({ target: `tcp://127.0.0.1:${srv.port}`, port: 0 });
+    const app = await openApp(browser);
+    await click(app.page, 'Network');
+    await fill(app.page, 'Bridge address', `ws://127.0.0.1:${b.port}`);
+    expect(
+      await app.page.$eval(
+        'select[aria-label="The device speaks"]',
+        (e) => (e as HTMLSelectElement).selectedOptions[0]!.textContent,
+      ),
+    ).toContain('Modbus TCP');
+    await app.page.click('form button[type=submit]');
+    await waitText(app.page, `Connected · 127.0.0.1:${b.port}`);
+    await nav(app.page, 'Poller');
+    await waitText(app.page, 'Framing: Modbus TCP');
+    await fill(app.page, 'Count', '10');
+    await fill(app.page, 'Interval (ms)', '100');
+    await click(app.page, 'Start polling');
+    await app.page.waitForFunction(() => {
+      const m = /Requests\s*\n?\s*(\d+)/.exec(document.body.innerText);
+      return m && Number(m[1]) >= 4;
+    });
+    expect(await bodyText(app.page)).toMatch(/Timeouts\s*\n?\s*0/);
+    await click(app.page, 'Stop');
+    expect(srv.requests.length).toBeGreaterThanOrEqual(4);
+    expect(srv.requests.slice(0, 3)).toEqual([1, 2, 3]); // the transaction id counts up
+    expectNoErrors(app);
+    await app.close();
+    await b.close();
+    srv.close();
+  });
+
+  it('Simulator answers a TCP client (a SCADA) through the bridge in serve mode', async () => {
+    const b = (await startBridge({ serve: 'tcp://127.0.0.1:0', port: 0 })) as {
+      port: number;
+      servePort: number;
+      close(): Promise<void>;
+    };
+    const app = await openApp(browser);
+    await click(app.page, 'Network');
+    await fill(app.page, 'Bridge address', `ws://127.0.0.1:${b.port}`);
+    await app.page.click('form button[type=submit]');
+    await waitText(app.page, `Connected · 127.0.0.1:${b.port}`);
+    await nav(app.page, 'Simulator');
+    await click(app.page, 'Load demo data');
+    await click(app.page, 'Start simulator');
+    await waitText(app.page, 'Stop');
+
+    const client = net.connect(b.servePort, '127.0.0.1');
+    const got: number[] = [];
+    client.on('data', (d) => got.push(...d));
+    await new Promise<void>((r) => client.once('connect', () => r()));
+    client.write(build({ transaction: 0x2a, slave: 1, fc: 3, start: 3, count: 2 }));
+    await app.page.waitForFunction(() => /Answered\s*\n?\s*1/.test(document.body.innerText));
+    await new Promise((r) => setTimeout(r, 200));
+    // holding[i] = i in the demo data
+    expect(formatHex(Uint8Array.from(got))).toBe('00 2A 00 00 00 07 01 03 04 00 03 00 04');
+    client.destroy();
+    await click(app.page, 'Stop');
+    expectNoErrors(app);
+    await app.close();
+    await b.close();
   });
 });

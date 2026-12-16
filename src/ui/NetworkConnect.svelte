@@ -15,7 +15,17 @@
     }
   }
 
+  const MODE_KEY = 'rs485kit.bridge.mode.v1';
+  function loadTcp(): boolean {
+    try {
+      return typeof localStorage === 'undefined' || localStorage.getItem(MODE_KEY) !== 'raw';
+    } catch {
+      return true;
+    }
+  }
+
   let open = $state(false);
+  let modbusTcp = $state(loadTcp());
   let url = $state(loadUrl());
   const problem = $derived(bridgeUrlProblem(url));
   const busy = $derived(app.port.status === 'connecting');
@@ -24,10 +34,11 @@
     if (problem) return;
     try {
       localStorage.setItem(KEY, url.trim());
+      localStorage.setItem(MODE_KEY, modbusTcp ? 'tcp' : 'raw');
     } catch {
       /* storage may be blocked; the link still works */
     }
-    if (await connectNetwork(url)) open = false;
+    if (await connectNetwork(url, { modbusTcp })) open = false;
   }
 </script>
 
@@ -58,6 +69,13 @@
           autocomplete="off"
           class="mono"
         />
+      </label>
+      <label>
+        <span>The device speaks</span>
+        <select bind:value={modbusTcp} aria-label="The device speaks">
+          <option value={true}>Modbus TCP (MBAP header, no CRC)</option>
+          <option value={false}>Raw serial frames (RTU with CRC, DNP3, …)</option>
+        </select>
       </label>
       {#if problem}<p class="bad" role="alert">{problem}</p>{/if}
       <p class="hint">

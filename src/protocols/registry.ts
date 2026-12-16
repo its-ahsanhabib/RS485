@@ -3,6 +3,7 @@ import { bacnetMstp } from './bacnet';
 import { dnp3 } from './dnp3';
 import { modbusAscii } from './modbusAscii';
 import { modbusRtu } from './modbusRtu';
+import { modbusTcp } from './modbusTcp';
 import { pelcoD, pelcoP } from './pelcoD';
 import type { ProtocolPlugin } from './types';
 
@@ -28,6 +29,7 @@ export function listProtocols(): ProtocolPlugin[] {
 // Built-in protocols: one line each. See docs/PROTOCOL_PLUGINS.md.
 registerProtocol(modbusRtu);
 registerProtocol(modbusAscii);
+registerProtocol(modbusTcp);
 registerProtocol(pelcoD);
 registerProtocol(pelcoP);
 registerProtocol(dnp3);

@@ -64,6 +64,7 @@ export interface CustomProtocolDef {
 export const BUILTIN_IDS: readonly string[] = [
   'modbus-rtu',
   'modbus-ascii',
+  'modbus-tcp',
   'pelco-d',
   'pelco-p',
   'dnp3',

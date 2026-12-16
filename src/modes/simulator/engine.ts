@@ -7,13 +7,16 @@ import {
   parse as asciiParse,
   rtuToAscii,
 } from '../../protocols/modbusAscii';
+import { MbapFramer } from '../../framing/mbapFramer';
+import { appendChecksum } from '../../crc';
+import { parse as tcpParse, wrapMbap } from '../../protocols/modbusTcp';
 import { hasValidCrc16Modbus } from '../../crc/crc16modbus';
 import { modbusRtu } from '../../protocols/modbusRtu';
 import { ModbusSlaveSim } from '../../transport/modbusSlaveSim';
 import { charTimeMs, type BusSettings } from '../../transport/types';
 import { RingBuffer } from '../../util/ring';
 
-export type SimProtocol = 'rtu' | 'ascii';
+export type SimProtocol = 'rtu' | 'ascii' | 'tcp';
 
 export type GeneratorKind = 'sine' | 'ramp' | 'counter' | 'random';
 /** A register whose value is computed on every read instead of stored. */
@@ -94,7 +97,7 @@ export function generatorValue(g: GeneratorSpec, tSec: number): number {
 /**
  * A Modbus slave: collects the bytes it hears into frames, answers requests for its unit address
  * from an editable register memory, and reports what it did. RTU frames are found by silence,
- * ASCII frames by their `:` … CR LF markers.
+ * ASCII frames by their `:` … CR LF markers, Modbus TCP messages by their MBAP length.
  */
 export class SlaveSimulator {
   /** The register memory (4 tables × 65536). Edit it directly. */
@@ -105,6 +108,7 @@ export class SlaveSimulator {
   private protocol: SimProtocol = 'rtu';
   private rtuFramer: GapFramer;
   private asciiFramer: DelimiterFramer;
+  private tcpFramer: MbapFramer;
   private replyChain: Promise<void> = Promise.resolve();
   private lastSent: { bytes: Uint8Array; at: number } | null = null;
   private timers: Timers;
@@ -121,6 +125,13 @@ export class SlaveSimulator {
     this.asciiFramer = new DelimiterFramer({
       ...ASCII_DELIMITERS,
       onFrame: (f) => this.onAsciiFrame(f),
+    });
+    this.tcpFramer = new MbapFramer({
+      onFrame: (f) => this.onTcpFrame(f),
+      onBad: () => {
+        this.stats.badChecksum++;
+        this.deps.onChange?.();
+      },
     });
   }
 
@@ -143,6 +154,7 @@ export class SlaveSimulator {
     this.protocol = p;
     this.rtuFramer.reset();
     this.asciiFramer.reset();
+    this.tcpFramer.reset();
   }
 
   /** Replace the generated registers. */
@@ -159,6 +171,7 @@ export class SlaveSimulator {
     this.running = true;
     this.rtuFramer.reset();
     this.asciiFramer.reset();
+    this.tcpFramer.reset();
     this.lastSent = null;
   }
 
@@ -166,6 +179,7 @@ export class SlaveSimulator {
     this.running = false;
     this.rtuFramer.reset();
     this.asciiFramer.reset();
+    this.tcpFramer.reset();
   }
 
   resetStats(): void {
@@ -179,6 +193,7 @@ export class SlaveSimulator {
     if (!this.running) return;
     this.rtuFramer.setOptions({ bus: this.deps.bus() });
     if (this.protocol === 'rtu') this.rtuFramer.push(bytes, t);
+    else if (this.protocol === 'tcp') this.tcpFramer.push(bytes);
     else this.asciiFramer.push(bytes);
   }
 
@@ -218,6 +233,20 @@ export class SlaveSimulator {
     this.handle(rtu, asciiParse(frame, { direction: 'request' }).summary, rtuToAscii);
   }
 
+  private onTcpFrame(frame: Uint8Array): void {
+    if (!this.running) return;
+    const parsed = tcpParse(frame, { direction: 'request' });
+    if (frame.length < 8 || !parsed.integrityOk) {
+      this.stats.badChecksum++;
+      return this.deps.onChange?.();
+    }
+    const rtu = appendChecksum(frame.subarray(6), 'crc16-modbus');
+    // the answer carries the request's transaction id; the MBAP header replaces the CRC
+    this.handle(rtu, parsed.summary, (res) =>
+      wrapMbap((frame[0]! << 8) | frame[1]!, res.subarray(0, res.length - 2)),
+    );
+  }
+
   /** `rtu` is a CRC-valid request in RTU form; `encode` turns the RTU response into the line coding in use. */
   private handle(
     rtu: Uint8Array,
@@ -245,7 +274,7 @@ export class SlaveSimulator {
     const isException = (res[1]! & 0x80) !== 0;
     // Wait at least 3.5 character times (and 2 ms) so the master has switched to receiving, then
     // send replies one at a time in the order the requests arrived.
-    const wait = Math.max(2, 3.5 * charTimeMs(this.deps.bus()));
+    const wait = this.protocol === 'tcp' ? 0 : Math.max(2, 3.5 * charTimeMs(this.deps.bus()));
     this.replyChain = this.replyChain.then(
       () =>
         new Promise<void>((resolve) => {
@@ -260,7 +289,9 @@ export class SlaveSimulator {
                 const r =
                   this.protocol === 'ascii'
                     ? asciiParse(reply, { direction: 'response' })
-                    : modbusRtu.parse(reply, { direction: 'response' });
+                    : this.protocol === 'tcp'
+                      ? tcpParse(reply, { direction: 'response' })
+                      : modbusRtu.parse(reply, { direction: 'response' });
                 this.log.push({
                   at: performance.timeOrigin + this.deps.now(),
                   request: summary,

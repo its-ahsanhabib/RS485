@@ -51,7 +51,7 @@ export function getTransport(): Transport | null {
   return transport;
 }
 
-async function attach(next: Transport): Promise<boolean> {
+async function attach(next: Transport, opts: { modbusTcp?: boolean } = {}): Promise<boolean> {
   if (transport) await disconnect();
   app.port.status = 'connecting';
   app.port.error = null;
@@ -88,6 +88,7 @@ async function attach(next: Transport): Promise<boolean> {
   ];
   app.port.status = 'connected';
   app.port.kind = next.kind;
+  app.port.modbusTcp = opts.modbusTcp === true;
   app.port.label = next.label;
   notify(
     'info',
@@ -104,6 +105,7 @@ function cleanup(): void {
   transport = null;
   app.port.kind = null;
   app.port.label = null;
+  app.port.modbusTcp = false;
 }
 
 /** Pick a port with the browser dialog (or use `port`) and open it. */
@@ -132,12 +134,12 @@ export async function reconnectLast(): Promise<boolean> {
 }
 
 /** Open a network link through the local bridge (`tools/bridge`). */
-export function connectNetwork(url: string): Promise<boolean> {
-  return attach(new WebSocketTransport(url.trim()));
+export function connectNetwork(url: string, opts: { modbusTcp?: boolean } = {}): Promise<boolean> {
+  return attach(new WebSocketTransport(url.trim()), opts);
 }
 
 export function connectDemo(mode: MockMode): Promise<boolean> {
-  return attach(new MockTransport({ mode }));
+  return attach(new MockTransport({ mode }), { modbusTcp: mode === 'modbus-tcp' });
 }
 
 export async function disconnect(): Promise<void> {

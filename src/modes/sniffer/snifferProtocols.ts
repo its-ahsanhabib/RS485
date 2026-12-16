@@ -1,6 +1,7 @@
 import { profibusSniffer } from './profibusSniffer';
 import { bacnetSniffer } from './bacnetSniffer';
 import { dnp3Sniffer } from './dnp3Sniffer';
+import { modbusTcpSniffer } from './modbusTcpSniffer';
 import { hasValidCrc16Modbus } from '../../crc/crc16modbus';
 import { GapFinder, type FinderConfig, type FrameFinder } from '../../framing/frameFinder';
 import { ModbusRtuFinder } from '../../framing/modbusRtuFinder';
@@ -123,6 +124,7 @@ export function snifferProtocolForCapture(
 }
 
 registerSnifferProtocol(modbusRtuSniffer);
+registerSnifferProtocol(modbusTcpSniffer);
 registerSnifferProtocol(rawGapSniffer);
 registerSnifferProtocol(dnp3Sniffer);
 registerSnifferProtocol(bacnetSniffer);

@@ -14,6 +14,9 @@ import {
   rtuToAscii,
 } from '../protocols/modbusAscii';
 import { DelimiterFramer } from '../framing/delimiterFramer';
+import { MbapFramer } from '../framing/mbapFramer';
+import { appendChecksum } from '../crc';
+import { wrapMbap } from '../protocols/modbusTcp';
 import type { RxChunk, Transport, TransportCloseInfo } from './transport';
 import type { BusSettings } from './types';
 
@@ -21,6 +24,7 @@ export type MockMode =
   | 'loopback'
   | 'modbus'
   | 'modbus-ascii'
+  | 'modbus-tcp'
   | 'bus'
   | 'master'
   | 'dnp3'
@@ -46,6 +50,7 @@ export interface MockOptions {
  * - `loopback`: every written byte comes straight back.
  * - `modbus`: a scripted Modbus RTU slave answers requests.
  * - `modbus-ascii`: the same slave, speaking Modbus ASCII (`:` … LRC CR LF).
+ * - `modbus-tcp`: the same slave, speaking Modbus TCP (a 7-byte MBAP header, no CRC).
  * - `dnp3`: a DNP3 outstation (address 10) answers polls.
  * - `bacnet`: an experimental MS/TP node (MAC 5, device 1001) answers polls and ReadProperty.
  * - `profibus`: a PROFIBUS DP slave (address 3) that walks diagnosis, parameters, configuration and data exchange.
@@ -86,6 +91,7 @@ export class MockTransport implements Transport {
   private master: DemoMaster | null = null;
   private trafficOpts: MockOptions['traffic'];
   private asciiFramer: DelimiterFramer | null = null;
+  private tcpFramer: MbapFramer | null = null;
   private readonly outstation = new Dnp3Outstation({ demo: true });
   private readonly bacnet = new BacnetNode();
   private readonly profibus = new ProfibusSlave();
@@ -108,19 +114,21 @@ export class MockTransport implements Transport {
         ? 'Demo (Modbus slave)'
         : this.mode === 'modbus-ascii'
           ? 'Demo (Modbus ASCII slave)'
-          : this.mode === 'dnp3'
-            ? 'Demo (DNP3 outstation)'
-            : this.mode === 'bacnet'
-              ? 'Demo (BACnet MS/TP node)'
-              : this.mode === 'profibus'
-                ? 'Demo (PROFIBUS DP slave)'
-                : this.mode === 'dnp3-master'
-                  ? 'Demo (DNP3 master polling you)'
-                  : this.mode === 'dmx'
-                    ? 'Demo (DMX512 source)'
-                    : this.mode === 'master'
-                      ? 'Demo (master polling you)'
-                      : 'Demo (bus traffic)';
+          : this.mode === 'modbus-tcp'
+            ? 'Demo (Modbus TCP slave)'
+            : this.mode === 'dnp3'
+              ? 'Demo (DNP3 outstation)'
+              : this.mode === 'bacnet'
+                ? 'Demo (BACnet MS/TP node)'
+                : this.mode === 'profibus'
+                  ? 'Demo (PROFIBUS DP slave)'
+                  : this.mode === 'dnp3-master'
+                    ? 'Demo (DNP3 master polling you)'
+                    : this.mode === 'dmx'
+                      ? 'Demo (DMX512 source)'
+                      : this.mode === 'master'
+                        ? 'Demo (master polling you)'
+                        : 'Demo (bus traffic)';
   }
   get isOpen(): boolean {
     return this.opened;
@@ -213,6 +221,18 @@ export class MockTransport implements Transport {
         },
       });
       this.asciiFramer.push(copy);
+      return;
+    }
+    if (this.mode === 'modbus-tcp') {
+      // TCP delivers a stream: assemble messages by their length field before answering
+      this.tcpFramer ??= new MbapFramer({
+        onFrame: (frame) => {
+          const res = this.slave.handle(appendChecksum(frame.subarray(6), 'crc16-modbus'));
+          if (res)
+            this.inject(wrapMbap((frame[0]! << 8) | frame[1]!, res.subarray(0, res.length - 2)));
+        },
+      });
+      this.tcpFramer.push(copy);
       return;
     }
     if (this.mode === 'profibus') {

@@ -1,6 +1,6 @@
 # Plan: Modbus and BACnet over IP
 
-Status: **phase 1 done** (transport, bridge, connection UI; see [NETWORK.md](NETWORK.md)). Phases 2–4 open.
+Status: **phases 1 and 2 done** (transport, bridge, connection UI, Modbus TCP; see [NETWORK.md](NETWORK.md)). Phases 3–4 open.
 BACnet/IP (UDP) is the confirmed BACnet target.
 
 ## The constraint

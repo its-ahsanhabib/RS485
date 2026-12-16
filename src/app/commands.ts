@@ -23,6 +23,7 @@ export interface Command extends PaletteEntry {
 const DEMOS: Array<[MockMode, string, string]> = [
   ['modbus', 'Modbus RTU slave', 'modbus rtu'],
   ['modbus-ascii', 'Modbus ASCII slave', 'modbus ascii'],
+  ['modbus-tcp', 'Modbus TCP slave', 'modbus tcp network ethernet'],
   ['dnp3', 'DNP3 outstation', 'dnp3'],
   ['dnp3-master', 'A DNP3 master polling you (for the Outstation)', 'dnp3 outstation simulator'],
   ['bacnet', 'BACnet MS/TP node', 'bacnet mstp'],

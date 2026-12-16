@@ -7,6 +7,7 @@ import { Emitter } from '../../util/emitter';
 import { abortableSleep } from '../../util/sleep';
 import { throttled } from '../../util/throttle';
 import { modbusRtu } from '../../protocols/modbusRtu';
+import { modbusTcp } from '../../protocols/modbusTcp';
 import { collectSamples, type PollSample } from './pollRows';
 import type { PollJob, RegisterMapEntry } from '../../store/types';
 import {
@@ -54,10 +55,15 @@ const refresh = throttled(() => {
   pollRun.version++;
 }, 33);
 
+const framing = () => (app.port.modbusTcp ? modbusTcp : modbusRtu);
+
 const deps: PollerDeps = {
   now: () => performance.now(),
+  get protocol() {
+    return framing();
+  },
   request: (frame, o) =>
-    request(modbusRtu, frame, {
+    request(framing(), frame, {
       timeoutMs: o.timeoutMs,
       retries: o.retries,
       signal: o.signal,

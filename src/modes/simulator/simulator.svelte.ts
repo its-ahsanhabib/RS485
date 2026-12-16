@@ -59,7 +59,7 @@ export function startSimulator(): string | null {
     return 'Stop the DNP3 master first: it would act as a master on the same bus';
   if (pollRun.running) return 'Stop the poller first: it would act as a master on the same bus';
   engine.setUnit(simUi.unit);
-  engine.setProtocol(simUi.protocol);
+  engine.setProtocol(effectiveProtocol());
   engine.setGenerators(simUi.generators);
   engine.start();
   unsubscribe = onBusEvent((e) => {
@@ -84,9 +84,12 @@ export function setUnit(id: number): void {
   engine.setUnit(id);
   simUi.unit = engine.unit;
 }
+/** A link that carries Modbus TCP decides the framing; otherwise the user's choice. */
+export const effectiveProtocol = (): SimProtocol => (app.port.modbusTcp ? 'tcp' : simUi.protocol);
+
 export function setProtocol(p: SimProtocol): void {
-  engine.setProtocol(p);
   simUi.protocol = p;
+  engine.setProtocol(effectiveProtocol());
 }
 
 // ---- the register memory ---------------------------------------------------------------------------
@@ -216,7 +219,8 @@ export async function startSimulatorPersistence(): Promise<void> {
     const s = await getSetting<Saved>(getDb(), 'simulatorState');
     if (s) {
       if (Number.isInteger(s.unit)) setUnit(s.unit!);
-      if (s.protocol === 'rtu' || s.protocol === 'ascii') setProtocol(s.protocol);
+      if (s.protocol === 'rtu' || s.protocol === 'ascii' || s.protocol === 'tcp')
+        setProtocol(s.protocol);
       if (Array.isArray(s.generators)) {
         simUi.generators = s.generators.filter(
           (g) =>

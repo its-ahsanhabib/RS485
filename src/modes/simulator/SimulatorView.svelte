@@ -157,11 +157,12 @@
     <Tabs
       label="Protocol"
       variant="chips"
-      value={simUi.protocol}
-      onchange={(v) => setProtocol(v as 'rtu' | 'ascii')}
+      value={app.port.modbusTcp ? 'tcp' : simUi.protocol}
+      onchange={(v) => setProtocol(v as 'rtu' | 'ascii' | 'tcp')}
       items={[
         { value: 'rtu', label: 'Modbus RTU' },
         { value: 'ascii', label: 'Modbus ASCII' },
+        { value: 'tcp', label: 'Modbus TCP' },
       ]}
     />
   </div>

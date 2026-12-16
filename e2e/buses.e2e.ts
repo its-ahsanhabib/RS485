@@ -156,6 +156,7 @@ describe('Sniffer', () => {
     );
     expect(labels).toEqual([
       'Modbus RTU',
+      'Modbus TCP',
       'Raw frames (by silence)',
       'DNP3 (serial)',
       'BACnet MS/TP',

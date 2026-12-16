@@ -1,5 +1,6 @@
 import { modbusRtu } from '../../protocols/modbusRtu';
 import type { AttemptOutcome, ExchangeResult } from '../../protocols/exchange';
+import type { ProtocolPlugin } from '../../protocols/types';
 import { TABLE_FOR_READ_FC, type RegisterTableName } from '../../decode/registerMap';
 import type { PollJob } from '../../store/types';
 
@@ -221,6 +222,8 @@ export interface PollerDeps {
   /** Run one request through the shared queue and wait for the answer. */
   request(frame: Uint8Array, opts: RequestOptions): Promise<ExchangeResult>;
   now(): number;
+  /** How requests are framed: Modbus RTU (default) or Modbus TCP. `request` must use the same one. */
+  protocol?: ProtocolPlugin;
   /** Resolves after `ms`; must resolve (not reject) when `signal` aborts. */
   sleep(ms: number, signal: AbortSignal): Promise<void>;
 }
@@ -239,6 +242,8 @@ export class Poller {
   readonly chunks: Chunk[];
   private job: ResolvedJob;
   private abort = new AbortController();
+  /** Modbus TCP transaction id; ignored by RTU. */
+  private transaction = 0;
   private loop: Promise<void> | null = null;
 
   constructor(
@@ -297,7 +302,9 @@ export class Poller {
   private async pollChunk(chunk: Chunk, signal: AbortSignal): Promise<string | null> {
     let frame: Uint8Array;
     try {
-      frame = modbusRtu.build({
+      this.transaction = (this.transaction + 1) & 0xffff;
+      frame = (this.deps.protocol ?? modbusRtu).build({
+        transaction: this.transaction,
         slave: this.job.slave,
         fc: this.job.fc,
         start: chunk.start,
