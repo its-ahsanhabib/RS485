@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from 'puppeteer-core';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import {
   bodyText,
   click,
@@ -228,6 +229,73 @@ describe('Tutorial', () => {
     await waitText(app.page, 'Tutorial packet');
     expectNoErrors(app);
     await app.close();
+  });
+
+  it('chapter 11a, Modbus TCP: the header fields, a chosen transaction id echoed back, polling', async () => {
+    const app = await openApp(browser);
+    await openDemo(app.page, 'modbus-tcp');
+    await nav(app.page, 'Builder');
+    await clickTab(app.page, 'Modbus TCP');
+    await click(app.page, 'Send');
+    await waitText(app.page, /Response\s*OK/);
+    const t = await bodyText(app.page);
+    expect(t).toMatch(/transaction\s+1\s+protocol\s+0\s+length\s+6\s+unit\s+1/);
+    expect(t).toContain('12 bytes');
+    await fill(app.page, 'Transaction id', '4660');
+    await click(app.page, 'Send');
+    await waitText(app.page, /1 attempt/);
+    const hexes = await app.page.$$eval('.hexview', (els) =>
+      els.map((e) => e.textContent?.replace(/\s+/g, ' ').trim()),
+    );
+    expect(hexes.length).toBeGreaterThanOrEqual(2); // request and response
+    for (const h of hexes.slice(0, 2)) expect(h).toMatch(/^12 ?34/i);
+    await nav(app.page, 'Poller');
+    await waitText(app.page, 'Framing: Modbus TCP');
+    await fill(app.page, 'Count', '20');
+    await fill(app.page, 'Interval (ms)', '100');
+    await click(app.page, 'Start polling');
+    await app.page.waitForFunction(() => {
+      const m = /Requests\s*\n?\s*(\d+)/.exec(document.body.innerText);
+      return m && Number(m[1]) >= 3;
+    });
+    expect(await bodyText(app.page)).toMatch(/Timeouts\s*\n?\s*0/);
+    await click(app.page, 'Stop');
+    expectNoErrors(app);
+    await app.close();
+  });
+
+  it('chapter 11b, BACnet/IP: two devices, read the second name, a silent address times out', async () => {
+    const app = await openApp(browser);
+    await openDemo(app.page, 'bacnet-ip');
+    await nav(app.page, 'Builder');
+    await clickTab(app.page, 'BACnet/IP');
+    await click(app.page, 'Find devices (Who-Is)');
+    await waitText(app.page, '192.168.1.51:47808');
+    const t = await bodyText(app.page);
+    expect(t).toContain('192.168.1.50:47808');
+    const buttons = await app.page.$$('table[aria-label="Devices found"] button');
+    await buttons[1]!.click();
+    await click(app.page, 'Send');
+    await waitText(app.page, 'RS485 Toolkit demo 2');
+    await fill(app.page, 'Peer address', '192.168.1.99');
+    await click(app.page, 'Send');
+    await waitText(app.page, /Timeout/i, 15_000);
+    expectNoErrors(app);
+    await app.close();
+  });
+
+  it('chapter 11c, the bridge: every command in the tutorial uses options the bridge has', () => {
+    const md = fs.readFileSync('docs/TUTORIAL.md', 'utf8');
+    const lines = [...md.matchAll(/node tools\/bridge\/rs485-bridge\.mjs ([^`\n]+)/g)].map(
+      (m) => m[1]!,
+    );
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    const usage = execFileSync('node', ['tools/bridge/rs485-bridge.mjs', '--help']).toString();
+    for (const line of lines) {
+      for (const flag of line.match(/--[a-z-]+/g) ?? []) expect(usage, flag).toContain(flag);
+    }
+    // the app's Network panel and the bridge agree on the default address
+    expect(md).toContain('ws://127.0.0.1:8765');
   });
 
   it('the tutorial file itself exists and every image it links is there', () => {

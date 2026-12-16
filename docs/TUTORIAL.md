@@ -4,12 +4,12 @@
 built into the app, so you need **no hardware, no wiring and no install**. Each step says what to click and
 what you should see, so you always know whether it worked.
 
-| At a glance  |                                                                                  |
-| ------------ | -------------------------------------------------------------------------------- |
-| **Time**     | About 90 minutes for everything; each chapter stands alone (10 minutes or less). |
-| **You need** | Chrome or Edge on a computer. Nothing else.                                      |
-| **Open**     | <https://its-ahsanhabib.github.io/RS485/> (or run it yourself, see below)        |
-| **Level**    | Beginner. If you have never touched RS485 or Modbus, start at chapter 1.         |
+| At a glance  |                                                                                   |
+| ------------ | --------------------------------------------------------------------------------- |
+| **Time**     | About 110 minutes for everything; each chapter stands alone (10 minutes or less). |
+| **You need** | Chrome or Edge on a computer. Nothing else.                                       |
+| **Open**     | <https://its-ahsanhabib.github.io/RS485/> (or run it yourself, see below)         |
+| **Level**    | Beginner. If you have never touched RS485 or Modbus, start at chapter 1.          |
 
 > **How the exercises are marked**
 >
@@ -34,8 +34,9 @@ Every exercise in this tutorial is also run automatically by the project's brows
 - [ ] 8. BACnet MS/TP and PROFIBUS DP
 - [ ] 9. DMX512: lights, scenes and a monitor
 - [ ] 10. The Library: save, share, move to another computer
-- [ ] 11. Using real hardware
-- [ ] 12. When something goes wrong
+- [ ] 11. Over the network: Modbus TCP and BACnet/IP
+- [ ] 12. Using real hardware
+- [ ] 13. When something goes wrong
 
 **Running it on your own machine instead** (optional): `npm install`, then `npm run dev` and open the address it
 prints. Everything in this tutorial works the same.
@@ -547,7 +548,118 @@ browser to keep the data from being evicted: "Request persistence".)
 
 ---
 
-## 11. Using real hardware
+## 11. Over the network: Modbus TCP and BACnet/IP
+
+Until now the bytes went down a serial cable. **Modbus TCP** and **BACnet/IP** carry the same kind of
+messages over an Ethernet or Wi-Fi network instead. The messages look a little different (no CRC, a different
+header), and a web page cannot open network sockets by itself, so a **small helper program called the bridge**
+runs on your PC and relays for the page:
+
+```
+browser page  ──WebSocket──  bridge (your PC)  ──TCP or UDP──  device on the network
+```
+
+You can learn all of it on **demo devices** first. The bridge only matters when you connect to something real.
+
+### 11a. Modbus TCP: what changes
+
+▶️ **Do this**
+
+1. In the top bar choose **Demo: Modbus TCP slave (network)** and press **Open demo**.
+2. **Builder** → **Modbus TCP** tab.
+3. Leave **Read Holding Registers** (start 0, quantity 10) and press **Send**.
+
+![The Modbus TCP builder with its header highlighted](tutorial/t21-modbus-tcp.png)
+
+✅ **You should see** a request of **12 bytes**, with these fields highlighted (call-out 3):
+**transaction** (a number that the answer repeats), **protocol 0**, **length 6**, **unit** (the slave
+address), then the same function, start and count you know from chapter 3. The answer decodes to 10
+registers. There is **no CRC**: TCP already protects the bytes.
+
+🧪 **Try it:** change **Transaction id** to `4660` and send again. The request now starts `12 34`, and so does
+the answer. That is how a client with several requests in flight knows which answer belongs to which question.
+
+▶️ **Poll it.** **Poller** → set **Count 20**, **Interval 100** → **Start polling**.
+
+✅ **You should see** the line _Framing: Modbus TCP_ above the form, and the statistics counting up with
+**Timeouts 0**. The Poller and the Simulator speak whichever kind the connection uses, so nothing else needs
+changing. Press **Stop**.
+
+🧠 **Check yourself:** why is there no CRC in a Modbus TCP message?
+<details><summary>Answer</summary>TCP has its own checksum and retransmission, so the application layer does not repeat it.</details>
+
+### 11b. BACnet/IP: find devices on the network
+
+BACnet devices announce themselves. A **Who-Is** broadcast asks "who is out there?", and each device answers
+with an **I-Am** that says who it is.
+
+▶️ **Do this**
+
+1. Choose **Demo: BACnet/IP devices (network)** and press **Open demo**.
+2. **Builder** → **BACnet/IP** tab.
+3. Press **Find devices (Who-Is)** and wait about three seconds.
+
+✅ **You should see** two devices listed (call-out 2): `192.168.1.50:47808` is device **1001** and
+`192.168.1.51:47808` is device **1002**.
+
+▶️ **Read one device's name.** Press **Read name** in the second row, then **Send**.
+
+![Devices found, and the answer from the second one](tutorial/t22-bacnet-ip.png)
+
+✅ **You should see** the request addressed to `192.168.1.51:47808` and the answer
+_…ReadProperty (invoke 0) device,1002 object-name = "RS485 Toolkit demo 2"_.
+
+🧪 **Try it:** the **Peer address** field is where the datagram goes. Type `192.168.1.99` (nobody lives
+there) and send: you get a **timeout**, exactly as with a real address nobody answers.
+
+🧠 **Check yourself:** why is Who-Is a broadcast but ReadProperty is not?
+<details><summary>Answer</summary>With Who-Is you do not yet know who is there, so you ask everyone. ReadProperty is a question to one device you already know, so it goes to that device only.</details>
+
+### 11c. The real thing: start the bridge
+
+You need **Node.js 18 or newer** on a PC on the same network as the device. In the folder of this project,
+choose the line that fits:
+
+| You want to…                                                    | Run                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Talk to a **Modbus TCP device** (port 502)                      | `node tools/bridge/rs485-bridge.mjs --target tcp://192.168.1.50:502`      |
+| Let a **Modbus TCP client** (a SCADA) talk to the **Simulator** | `node tools/bridge/rs485-bridge.mjs --serve tcp://127.0.0.1:1502`         |
+| Talk to **BACnet/IP** devices                                   | `node tools/bridge/rs485-bridge.mjs --udp-send udp://192.168.1.255:47808` |
+
+(Use your own device address, or your network's broadcast address.) The bridge prints
+`ws://127.0.0.1:8765`: that is the address for the app.
+
+▶️ **Do this**
+
+1. In the app press **Network** (next to **Connect**).
+2. Enter the bridge address, and choose what the device speaks: **Modbus TCP**, **BACnet/IP** or **Raw
+   serial frames**.
+3. Press **Connect**.
+
+![The Network panel](tutorial/t20-network-panel.png)
+
+✅ **You should see** _Connected · 127.0.0.1:8765_. The serial settings disappear, because a network link has
+no baud rate. Everything from this chapter now works against the real device.
+
+⚠️ **If it doesn't work**
+
+- _"Cannot reach … Is the bridge running?"_ The bridge is not running, or the address is wrong.
+- _"Cannot reach host:port"_ (shown when the link drops): the bridge cannot reach the device. Check its
+  address and that the device allows the connection.
+- **BACnet/IP finds nothing:** the `--udp-send` address must be your network's **broadcast** address
+  (for 192.168.1.x with mask 255.255.255.0, that is `192.168.1.255`). Another BACnet program may be using
+  UDP port 47808: start the bridge with `--udp-bind 0`.
+- To read a BACnet device you have not discovered, add `--allow 192.168.1.50` to the bridge command. The
+  bridge only lets the page send to the addresses you approved.
+- Safari does not allow a secure page to use `ws://127.0.0.1`. Use Chrome, Edge or Firefox.
+
+**Safety.** The bridge listens only on this PC, always relays to the one address you gave it, and accepts
+only the published app and `localhost` (add another page with `--allow-origin`). Modbus has no passwords:
+anyone who can reach the bridge can write registers, so do not expose it.
+
+The full reference is in [`NETWORK.md`](NETWORK.md).
+
+## 12. Using real hardware
 
 Everything so far used demo ports. Switching to a real device:
 
@@ -572,7 +684,7 @@ Everything so far used demo ports. Switching to a real device:
 1. Set **Baud / Data / Parity / Stop** in the top bar to match the device.
 2. Click **Connect** and pick the adapter in the browser's dialog.
 3. Start with the **Builder**: function **03**, start **0**, quantity **1** or **2**.
-4. Answers? Move on to the Poller. No answer? Chapter 12.
+4. Answers? Move on to the Poller. No answer? Chapter 13.
 
 **To sniff a working system:** connect the adapter **in parallel** with the existing devices, use the
 **Sniffer**, and on Windows with an FTDI adapter set the **latency timer to 1 ms** (Device Manager → Ports →
@@ -584,7 +696,7 @@ timing.
 
 ---
 
-## 12. When something goes wrong
+## 13. When something goes wrong
 
 | You see                                      | Usually means                                                                             | Try                                                            |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -644,19 +756,23 @@ Expecting Reply · Data Not Expecting Reply · Reply Postponed.
 
 ## Appendix C: glossary
 
-| Term               | Meaning                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| **RS485**          | A two-wire differential serial bus: many devices on one cable, over long distances. |
-| **Master / slave** | The device that asks, and the devices that answer. (DNP3 says master / outstation.) |
-| **Frame**          | One message on the bus.                                                             |
-| **CRC / LRC**      | A checksum at the end of a frame that catches corruption.                           |
-| **Register**       | A 16-bit value in a device that you can read (and often write).                     |
-| **Coil**           | A single on/off bit in a Modbus device.                                             |
-| **Exception**      | A Modbus answer that means "I understood, but no".                                  |
-| **Event**          | A DNP3 record that a point changed, kept until confirmed.                           |
-| **IIN**            | DNP3 "internal indications": status bits in every response.                         |
-| **BREAK**          | A long low pulse on the line; DMX uses it to start a packet.                        |
-| **Demo port**      | A fake device inside the app, for practising without hardware.                      |
+| Term               | Meaning                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| **RS485**          | A two-wire differential serial bus: many devices on one cable, over long distances.    |
+| **Master / slave** | The device that asks, and the devices that answer. (DNP3 says master / outstation.)    |
+| **Frame**          | One message on the bus.                                                                |
+| **CRC / LRC**      | A checksum at the end of a frame that catches corruption.                              |
+| **Register**       | A 16-bit value in a device that you can read (and often write).                        |
+| **Coil**           | A single on/off bit in a Modbus device.                                                |
+| **Exception**      | A Modbus answer that means "I understood, but no".                                     |
+| **Event**          | A DNP3 record that a point changed, kept until confirmed.                              |
+| **IIN**            | DNP3 "internal indications": status bits in every response.                            |
+| **BREAK**          | A long low pulse on the line; DMX uses it to start a packet.                           |
+| **Demo port**      | A fake device inside the app, for practising without hardware.                         |
+| **Bridge**         | A small program on your PC that relays between the page and a TCP or UDP device.       |
+| **MBAP**           | The 7-byte header of a Modbus TCP message (transaction id, protocol id, length, unit). |
+| **BVLC**           | The 4-byte header of a BACnet/IP message.                                              |
+| **Who-Is / I-Am**  | BACnet "who is out there?" and the answer "I am device N".                             |
 
 ## Appendix D: where next
 

@@ -588,3 +588,31 @@ Choices made where the spec was open, newest last.
 - **What writing the tests found:** nothing broke in the app itself; the mistakes were in my tests and in two
   things the tutorial first got wrong (an exception needs "Allow out-of-spec values" ticked, and register
   names appear in the Poller only after the first poll).
+
+## Network links: Modbus TCP and BACnet/IP (phases 1–4 of `docs/IP-TRANSPORT.md`)
+
+- **A browser cannot open TCP or UDP sockets**, and the app stays static with no backend. So the page talks
+  WebSocket to a **bridge** the user runs on their own PC (`tools/bridge/rs485-bridge.mjs`, no
+  dependencies, Node 18+). Direct Sockets (Chrome Isolated Web Apps only) was rejected: it does not work on
+  GitHub Pages.
+- **The bridge is deliberately narrow.** It listens on 127.0.0.1, relays to ONE address fixed on its command
+  line (the page cannot choose a destination), checks `Host` (DNS rebinding) and `Origin` (a random website
+  cannot use it). In UDP mode the page may send only to the default address, hosts named with `--allow`, and
+  peers that have already sent something. WebSocket framing is hand-written (about 100 lines) to keep it
+  dependency-free; it is tested against the `ws` library and real Chrome.
+- **`WebSocketTransport` is just another `Transport`**, so Terminal, Builder, Poller, Sniffer and Simulator
+  work unchanged. The connection carries a flag (`modbusTcp` / `bacnetIp`) that the Poller and Simulator
+  follow, chosen in the Network panel ("The device speaks").
+- **Modbus TCP** reuses the RTU parser: a message is converted to the equivalent RTU frame, parsed, and the
+  byte spans moved (the same trick as Modbus ASCII). Replies pair by transaction id and unit id. Unit 0 is
+  treated as a broadcast and gets no answer, as in RTU; some real devices answer it.
+- **The Simulator needs something to connect to it**, so the bridge has a `--serve` mode that listens for TCP
+  and relays to the page (one client at a time).
+- **BACnet/IP datagrams carry a 6-byte peer address** (IPv4 + port) in front of the BVLC message. That is
+  not part of the standard; it is the bridge's envelope, so the page knows who answered and can address one
+  device. All zeros means "the bridge default". The NPDU/APDU code is shared with MS/TP.
+- **Not covered:** BACnet routing, BBMD and foreign-device registration, segmentation; Modbus TCP over TLS;
+  IPv6. **Not verified against real devices**: only against the app's own demo devices, a fake TCP server and
+  UDP device, and the spec's example bytes.
+- **Tests:** 780 unit and 61 browser tests, including real TCP and UDP sockets through the bridge, and a test
+  that every `rs485-bridge.mjs` command in the tutorial uses options the bridge really has.

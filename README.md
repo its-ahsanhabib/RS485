@@ -130,7 +130,7 @@ from `/<repo-name>/`; the workflow passes the repository name as the build's bas
 
 ## Documentation
 
-- [`docs/TUTORIAL.md`](docs/TUTORIAL.md): a hands-on tutorial (about 90 minutes, no hardware needed: it uses the Demo
+- [`docs/TUTORIAL.md`](docs/TUTORIAL.md): a hands-on tutorial (about 110 minutes, no hardware needed: it uses the Demo
   ports), also as a [PDF](docs/RS485-Toolkit-Tutorial.pdf)
 - [`docs/NETWORK.md`](docs/NETWORK.md): connecting over TCP through the local bridge
 - [`docs/PROTOCOL_PLUGINS.md`](docs/PROTOCOL_PLUGINS.md): the plugin interface, the built-in protocols and the custom protocol definition format

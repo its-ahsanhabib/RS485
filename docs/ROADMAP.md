@@ -65,6 +65,10 @@ Each phase ends with passing tests, a browser check, updated docs and a commit, 
 - **Done when:** both BREAK methods are tested against the mock port and the receive monitor decodes a
   synthetic stream.
 
+## Network links (done)
+
+Modbus TCP and BACnet/IP through a local WebSocket bridge: see [IP-TRANSPORT.md](IP-TRANSPORT.md) and [NETWORK.md](NETWORK.md).
+
 ## Throughout
 
 - **Tests first:** every checksum and frame gets standards test vectors, plus randomised "parser never

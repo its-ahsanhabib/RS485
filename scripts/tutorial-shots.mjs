@@ -443,5 +443,55 @@ const mapFile = 'docs/tutorial/meter-map.csv';
   await page.close();
 }
 
+// 12 --- network: panel, Modbus TCP, BACnet/IP ------------------------------------------------------------
+{
+  const page = await newPage(1200, 760);
+  await click(page, 'Network');
+  await sleep(300);
+  await callouts(page, [
+    ['input[aria-label="Bridge address"]', 1],
+    ['select[aria-label="The device speaks"]', 2],
+    ['form button[type=submit]', 3],
+  ]);
+  await shot(page, 't20-network-panel');
+  await page.close();
+}
+{
+  const page = await newPage(1200, 900);
+  await demo(page, 'modbus-tcp');
+  await nav(page, 'Builder');
+  await tab(page, 'Modbus TCP');
+  await click(page, 'Send');
+  await sleep(800);
+  await callouts(page, [
+    ['[role=tablist][aria-label=Protocol]', 1],
+    [{ sel: 'label', text: 'Transaction id' }, 2],
+    ['.hexview', 3],
+    [{ sel: 'button', text: 'Send' }, 4],
+  ]);
+  await shot(page, 't21-modbus-tcp');
+  await page.close();
+}
+{
+  const page = await newPage(1200, 900);
+  await demo(page, 'bacnet-ip');
+  await nav(page, 'Builder');
+  await tab(page, 'BACnet/IP');
+  await click(page, 'Find devices');
+  await sleep(3500);
+  await page.evaluate(() =>
+    document.querySelectorAll('table[aria-label="Devices found"] button')[1].click(),
+  );
+  await click(page, 'Send');
+  await sleep(800);
+  await callouts(page, [
+    [{ sel: 'button', text: 'Find devices' }, 1],
+    ['table[aria-label="Devices found"]', 2],
+    [{ sel: 'button', text: 'Send' }, 3],
+  ]);
+  await shot(page, 't22-bacnet-ip');
+  await page.close();
+}
+
 await browser.close();
 console.log('done');
