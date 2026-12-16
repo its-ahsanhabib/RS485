@@ -71,7 +71,7 @@ In other browsers the app starts in offline mode (builder, library, plot replay,
 
 A browser cannot open TCP sockets, so a one-file helper relays for the page:
 `node tools/bridge/rs485-bridge.mjs --target tcp://192.168.1.50:502`, then **Network** in the top bar.
-Modbus TCP (builder, poller, sniffer, and the simulator answering a SCADA), BACnet/IP (device discovery with Who-Is, ReadProperty) and serial servers in raw TCP mode work now. See [`docs/NETWORK.md`](docs/NETWORK.md).
+Modbus TCP (builder, poller, sniffer, and the simulator answering a SCADA), BACnet/IP (device discovery with Who-Is, ReadProperty) and serial servers in raw TCP mode work now. See [`docs/NETWORK.md`](docs/NETWORK.md). What is not verified or not built yet: [`docs/ROADMAP.md`](docs/ROADMAP.md#future-scope).
 
 ## Try it without hardware
 

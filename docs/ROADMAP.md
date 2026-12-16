@@ -69,6 +69,64 @@ Each phase ends with passing tests, a browser check, updated docs and a commit, 
 
 Modbus TCP and BACnet/IP through a local WebSocket bridge: see [IP-TRANSPORT.md](IP-TRANSPORT.md) and [NETWORK.md](NETWORK.md).
 
+## Future scope
+
+Everything above is built and tested. This section is the hand-over: what is **not** verified, what is
+**not** built, and what to do first if the project is picked up again.
+
+### 1. Verify on real equipment first
+
+Every protocol was tested against the app's own simulators, fake devices and published example frames.
+**Nothing here has been run against real hardware.** Before adding features, try:
+
+- A **USB-RS485 adapter** on a real Modbus RTU device, then DNP3, BACnet MS/TP and PROFIBUS DP (sniff only)
+  if you have them. Check baud rates, gap timing and the DMX BREAK on your own adapter (adapter-dependent).
+- The **bridge** with a real Modbus TCP device and a real BACnet/IP controller, on Windows, macOS and
+  Linux. The command the Network panel writes has only been tested as text, not run on Windows or macOS.
+- A real **BBMD** and a device on another subnet.
+- The **"Browser tests" GitHub workflow** (`.github/workflows/e2e.yml`) has never run on GitHub; if it
+  fails, the fix is probably small (browser path, timing).
+
+Fix what real devices do differently before building anything new; expect surprises.
+
+### 2. Not built yet (most useful first)
+
+| Area                | What is missing                                                                               | Why it matters                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **DNP3**            | Unsolicited responses, control outputs (CROB, analog output), time synchronization            | The biggest protocol gap; the master and outstation already exist to build on       |
+| **BACnet/IP**       | Reading and writing the BBMD's tables, NPDU routing between networks, segmented messages, COV | Large devices answer big reads with segments; routers hide devices behind them      |
+| **BACnet**          | WriteProperty for any value type (only a real number or an enumerated value today)            | Needed to set strings, booleans, times                                              |
+| **BACnet/IP**       | Re-registering with a BBMD before the time to live runs out (today: press Find again)         | Long sessions through a BBMD                                                        |
+| **PROFIBUS DP**     | GSD file parsing (device modules, parameters named)                                           | Shows names instead of raw bytes                                                    |
+| **Modbus TCP**      | Pipelined requests (many in flight), TLS (Modbus/TCP Security), unit id 0 behaviour checked   | Only one request at a time today; secure links need TLS                             |
+| **Network**         | IPv6, a bridge that runs without Node.js (a single downloadable program)                      | Easier install for people without Node                                              |
+| **Export**          | Export format v3 including DMX scenes (scenes are left out of exports today)                  | Moving a project between machines                                                   |
+| **Interface**       | Collapsible sidebar and compact tables for small screens and long captures                    | Usability on laptops and tablets                                                    |
+| **MS/TP, PROFIBUS** | A real token-passing master (needs microsecond timing)                                        | Not realistic in a browser; keep as sniff/build/answer-only unless hardware changes |
+| **DMX**             | RDM (bidirectional, microsecond timing)                                                       | Same: not realistic through Web Serial                                              |
+
+### 3. Limits that are by design (do not "fix" without a plan)
+
+- **No backend, no analytics.** The only runtime network use is the user-started **Network** link to a
+  local bridge on `127.0.0.1`. The bridge allows one fixed target, checks the Host and Origin of every
+  connection, and limits UDP destinations (see [NETWORK.md](NETWORK.md) and [DECISIONS.md](DECISIONS.md)).
+- **Web Serial needs Chrome, Edge or Opera** on a secure origin (HTTPS or localhost). Firefox and Safari can
+  use the Demo port and the Network link only.
+- **Timing:** the browser cannot do the microsecond timing of a token-passing master or RDM.
+
+### 4. Maintenance notes
+
+- Each protocol is a **plugin** ([PROTOCOL_PLUGINS.md](PROTOCOL_PLUGINS.md)); adding one needs a parser,
+  builder fields, a sniffer analyzer, a mock demo and tests, in that order.
+- The **tutorial** ([TUTORIAL.md](TUTORIAL.md)) is tested: `e2e/tutorial.e2e.ts` runs its exercises, so
+  changing a button label or a demo breaks a test on purpose. Screenshots: `npm run tutorial:shots`; PDF:
+  `npm run tutorial:pdf`.
+- Before a release run `npm run check`, `npm run lint`, `npm test`, `npm run build` and
+  `npm run test:e2e:only` (it does **not** build; build first).
+- Dependencies are updated by hand; `ws` is a dev dependency used only by tests. The bridge
+  (`tools/bridge/rs485-bridge.mjs`) has no dependencies and needs Node 18 or newer.
+- Node 22 is used in CI; local Node 18 works for everything except where a newer one is noted.
+
 ## Throughout
 
 - **Tests first:** every checksum and frame gets standards test vectors, plus randomised "parser never
@@ -81,4 +139,4 @@ Modbus TCP and BACnet/IP through a local WebSocket bridge: see [IP-TRANSPORT.md]
 ## Order
 
 Phase 9, then DNP3, BACnet, PROFIBUS. DMX hardening can go anywhere. Reorder around the protocols
-actually on your bench.
+actually on your bench. For what comes after all of these, see **Future scope** above.
